@@ -1,12 +1,10 @@
 # MESHFORGE
-A dedicated embedded Linux appliance that is to make hardware clusters what a router is to networks — you plug it in, and the network just works.
+
+
 Introduction & Background
 
 A dedicated embedded Linux appliance that is to make hardware clusters what a router is to networks — you plug it in, and the network just works.
 MeshForge is a proposed open source software platform that enables makers, students, and embedded systems developers to visually map heterogeneous hardware clusters — Raspberry Pi, ESP32, Arduino, and Linux PCs — and automatically orchestrate workloads across them based on device capabilities and communication latency.
-No existing tool solves this problem. Current IoT platforms such as Node-RED, ESPHome, and Home Assistant route messages between devices but none of them route work. MeshForge fills this gap by providing a drag-and-drop topology canvas, a YAML workflow format, an automatic task routing engine, and a code generation and deployment pipeline in one integrated tool.
-This proposal covers a focused one-month research and proof-of-concept sprint with the goal of validating the core technical assumptions and producing a working end-to-end demonstration before committing to full development.
-
 
 
 Problem Statement
