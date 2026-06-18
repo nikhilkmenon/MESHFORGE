@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MeshForge</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          bgBase: '#0F1117',
+          surfaceCard: '#1A1D27',
+          borderDark: '#1E2535',
+          textPrimary: '#E8EDF5',
+          textMuted: '#6B7A99',
+          accentPurple: '#7F77DD',
+          accentTeal: '#1D9E75',
+          accentAmber: '#BA7517',
+          accentBlue: '#185FA5'
+        },
+        fontFamily: {
+          sans: ['system-ui', '-apple-system', 'sans-serif'],
+          mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', "Liberation Mono", "Courier New", 'monospace'],
+        }
+      }
+    }
+  }
+</script>
+<style>
+  body {
+    background-color: #0F1117;
+    color: #E8EDF5;
+    margin: 0;
+    overflow: hidden;
+    user-select: none; /* Prevent text selection while dragging */
+  }
+  .dot-grid {
+    background-color: #0F1117;
+    background-image: radial-gradient(#1E2535 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  * {
+    box-shadow: none !important;
+  }
+  
+  /* Re-enable selection in inputs and textareas */
+  input, textarea, select {
+    user-select: auto;
+  }
+</style>
+</head>
+<body class="h-screen w-screen flex flex-col font-sans text-sm selection:bg-accentPurple selection:text-white">
+
+  <!-- Top Bar -->
+  <header class="h-14 border-b border-borderDark flex items-center justify-between px-4 shrink-0 bg-bgBase z-10 relative">
+    <div class="flex items-center gap-2 text-accentPurple font-mono text-lg font-bold">
+      MeshForge
+    </div>
+    <div class="text-textMuted font-mono text-xs" id="topology-summary">
+      Topology: 0 devices &middot; Slowest link: 0ms
+    </div>
+    <div class="flex gap-3">
+      <button onclick="openModal('upload-modal')" class="px-4 py-1.5 border border-textMuted text-textPrimary rounded hover:border-textPrimary transition-colors font-bold text-xs">
+        Upload Workflow
+      </button>
+      <button onclick="openModal('deploy-modal')" class="px-4 py-1.5 bg-accentPurple text-white rounded hover:bg-opacity-90 transition-colors font-bold text-xs">
+        Deploy All
+      </button>
+    </div>
+  </header>
+
+  <div class="flex flex-1 overflow-hidden">
+    <!-- Left Sidebar -->
+    <aside class="w-[220px] border-r border-borderDark bg-bgBase flex flex-col shrink-0 p-4 overflow-y-auto no-scrollbar relative z-10">
+      <div class="text-xs font-bold text-textMuted uppercase tracking-wider mb-4">Devices</div>
+      <div class="flex flex-col gap-3">
+        <!-- Raspberry Pi -->
+        <div draggable="true" ondragstart="handleSidebarDragStart(event, 'Raspberry Pi')" class="bg-surfaceCard border border-borderDark border-l-4 border-l-accentPurple rounded-lg p-3 cursor-grab hover:border-accentPurple transition-colors flex justify-between items-center group">
+          <div>
+            <div class="font-bold text-textPrimary">Raspberry Pi</div>
+            <div class="text-xs text-textMuted">SBC</div>
+          </div>
+          <div class="text-textMuted opacity-50 group-hover:opacity-100 transition-opacity">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+              <path d="M7 2a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm-3 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm-3 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0z"/>
+            </svg>
+          </div>
+        </div>
+        <!-- ESP32 -->
+        <div draggable="true" ondragstart="handleSidebarDragStart(event, 'ESP32')" class="bg-surfaceCard border border-borderDark border-l-4 border-l-accentTeal rounded-lg p-3 cursor-grab hover:border-accentTeal transition-colors flex justify-between items-center group">
+          <div>
+            <div class="font-bold text-textPrimary">ESP32</div>
+            <div class="text-xs text-textMuted">MCU</div>
+          </div>
+          <div class="text-textMuted opacity-50 group-hover:opacity-100 transition-opacity">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+              <path d="M7 2a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm-3 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm-3 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0z"/>
+            </svg>
+          </div>
+        </div>
+        <!-- Arduino -->
+        <div draggable="true" ondragstart="handleSidebarDragStart(event, 'Arduino')" class="bg-surfaceCard border border-borderDark border-l-4 border-l-accentAmber rounded-lg p-3 cursor-grab hover:border-accentAmber transition-colors flex justify-between items-center group">
+          <div>
+            <div class="font-bold text-textPrimary">Arduino</div>
+            <div class="text-xs text-textMuted">MCU</div>
+          </div>
+          <div class="text-textMuted opacity-50 group-hover:opacity-100 transition-opacity">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+              <path d="M7 2a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm-3 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm-3 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0z"/>
+            </svg>
+          </div>
+        </div>
+        <!-- Linux PC -->
+        <div draggable="true" ondragstart="handleSidebarDragStart(event, 'Linux PC')" class="bg-surfaceCard border border-borderDark border-l-4 border-l-accentBlue rounded-lg p-3 cursor-grab hover:border-accentBlue transition-colors flex justify-between items-center group">
+          <div>
+            <div class="font-bold text-textPrimary">Linux PC</div>
+            <div class="text-xs text-textMuted">Node</div>
+          </div>
+          <div class="text-textMuted opacity-50 group-hover:opacity-100 transition-opacity">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+              <path d="M7 2a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm-3 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm-3 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0z"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center Canvas -->
+    <main id="canvas" class="flex-1 dot-grid relative overflow-hidden" ondragover="handleDragOver(event)" ondrop="handleDrop(event)" onclick="handleCanvasClick(event)">
+      <!-- SVG lines layer -->
+      <svg id="connections-svg" class="absolute inset-0 w-full h-full pointer-events-none z-0"></svg>
+
+      <div id="empty-state" class="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
+        <div class="text-textMuted text-center max-w-sm">
+          Drag devices onto the canvas to begin mapping your cluster
+        </div>
+      </div>
+    </main>
+
+    <!-- Right Sidebar -->
+    <aside class="w-[280px] border-l border-borderDark bg-bgBase flex flex-col shrink-0 relative z-10">
+      <div id="right-empty" class="p-4 text-textMuted text-center mt-10">
+        Select a device
+      </div>
+      
+      <div id="right-content" class="hidden flex flex-col h-full overflow-y-auto no-scrollbar">
+        <!-- Header -->
+        <div class="p-4 border-b border-borderDark flex items-center gap-2">
+          <div id="config-type-badge" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase text-white bg-accentPurple">Pi</div>
+          <div id="config-type-name" class="font-bold text-textPrimary">Raspberry Pi</div>
+        </div>
+        
+        <div class="p-4 flex flex-col gap-5 flex-1">
+          <!-- Name Input -->
+          <div class="flex flex-col gap-1.5">
+            <label class="text-[10px] font-bold text-textMuted uppercase tracking-wider">Device Name</label>
+            <input type="text" id="config-name" oninput="updateDeviceField('name', this.value)" class="bg-surfaceCard border border-borderDark rounded px-3 py-2 text-textPrimary outline-none focus:border-accentPurple w-full font-mono text-sm" />
+          </div>
+
+          <!-- IP/Hostname Input -->
+          <div class="flex flex-col gap-1.5">
+            <label class="text-[10px] font-bold text-textMuted uppercase tracking-wider">IP Address / Hostname</label>
+            <input type="text" id="config-host" oninput="updateDeviceField('host', this.value)" class="bg-surfaceCard border border-borderDark rounded px-3 py-2 text-textPrimary outline-none focus:border-accentPurple w-full font-mono text-sm" placeholder="192.168.1.x" />
+          </div>
+
+          <!-- Master Device -->
+          <div class="flex flex-col gap-1.5 mt-1">
+            <label class="text-[10px] font-bold text-textMuted uppercase tracking-wider">Master Device</label>
+            <select id="config-master" onchange="updateDeviceField('masterId', this.value)" class="bg-surfaceCard border border-borderDark rounded px-3 py-2 text-textPrimary outline-none focus:border-accentPurple w-full appearance-none">
+              <!-- Options injected by JS -->
+            </select>
+          </div>
+
+          <!-- Capabilities -->
+          <div class="flex flex-col gap-2">
+            <label class="text-[10px] font-bold text-textMuted uppercase tracking-wider">Capabilities</label>
+            <div id="config-capabilities" class="flex flex-col gap-2">
+              <!-- Checkboxes injected by JS -->
+            </div>
+          </div>
+
+          <!-- Connection Type -->
+          <div class="flex flex-col gap-1.5 mt-2">
+            <label class="text-[10px] font-bold text-textMuted uppercase tracking-wider">Connection</label>
+            <select id="config-connection" onchange="updateConnection(this.value)" class="bg-surfaceCard border border-borderDark rounded px-3 py-2 text-textPrimary outline-none focus:border-accentPurple w-full appearance-none">
+              <option value="Gigabit Ethernet">Gigabit Ethernet (~0.1–0.3ms)</option>
+              <option value="MQTT over WiFi">MQTT over WiFi (~10–50ms)</option>
+              <option value="USB Serial">USB Serial (~1–8ms)</option>
+              <option value="I2C 400kHz">I2C 400kHz (~0.1–0.3ms)</option>
+              <option value="Fiber + Switch">Fiber + Switch (~0.01–0.1ms)</option>
+            </select>
+            <div class="mt-2 flex items-center gap-2">
+              <span class="text-xs text-textMuted">Latency:</span>
+              <span id="config-latency-badge" class="px-2 py-0.5 rounded text-[10px] font-bold text-white uppercase tracking-wider bg-green-600">
+                < 1ms
+              </span>
+            </div>
+          </div>
+
+          <!-- Flashing Method -->
+          <div class="flex flex-col gap-1.5 mt-2">
+            <label class="text-[10px] font-bold text-textMuted uppercase tracking-wider">Flashing Method</label>
+            <select id="config-flash" onchange="updateDeviceField('flashMethod', this.value)" class="bg-surfaceCard border border-borderDark rounded px-3 py-2 text-textPrimary outline-none focus:border-accentPurple w-full appearance-none">
+              <option value="USB Serial">USB Serial</option>
+              <option value="OTA">OTA (Over-The-Air)</option>
+              <option value="JTAG / SWD">JTAG / SWD</option>
+              <option value="SD Card Image">SD Card Image</option>
+              <option value="Ethernet Boot">Ethernet Boot</option>
+            </select>
+          </div>
+        </div>
+        
+        <div class="p-4 border-t border-borderDark shrink-0 flex flex-col gap-2">
+          <button onclick="flashSelectedDevice()" class="w-full py-2 bg-accentTeal text-white rounded hover:bg-opacity-90 transition-colors font-bold text-sm">
+            Flash Device
+          </button>
+          <button onclick="deleteSelectedDevice()" class="w-full py-2 bg-[#2D161A] text-red-400 border border-red-900 rounded hover:bg-red-900 transition-colors font-bold text-sm">
+            Delete Device
+          </button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Upload Workflow Modal -->
+  <div id="upload-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center">
+    <div class="absolute inset-0 bg-black/60" onclick="closeModal('upload-modal')"></div>
+    <div class="relative bg-bgBase border border-borderDark rounded-lg w-[500px] flex flex-col">
+      <div class="p-4 border-b border-borderDark flex justify-between items-center">
+        <h2 class="text-lg font-bold text-textPrimary">Upload Workflow</h2>
+        <button onclick="closeModal('upload-modal')" class="text-textMuted hover:text-textPrimary">&times;</button>
+      </div>
+      <div class="p-4 flex flex-col gap-4">
+        <p class="text-sm text-textMuted">Paste your workflow YAML below or upload a file to auto-assign tasks based on device capabilities.</p>
+        
+        <div class="flex items-center gap-3">
+          <input type="file" id="workflow-file" accept=".yaml,.yml" class="hidden" onchange="handleFileUpload(event)" />
+          <button onclick="document.getElementById('workflow-file').click()" class="px-4 py-1.5 border border-textMuted text-textPrimary rounded text-xs hover:border-textPrimary transition-colors">
+            Choose File
+          </button>
+          <span id="workflow-filename" class="text-xs text-textMuted italic">No file chosen</span>
+        </div>
+
+        <textarea id="workflow-yaml" rows="8" class="bg-surfaceCard border border-borderDark rounded p-3 text-textPrimary font-mono text-sm outline-none focus:border-accentPurple w-full resize-none">pipeline:
+  - task: read_temperature
+    needs: [analog_in]
+  - task: detect_anomaly
+    needs: [ml_inference]
+  - task: trigger_fan
+    needs: [pwm, realtime]</textarea>
+      </div>
+      <div class="p-4 border-t border-borderDark flex justify-end gap-2 bg-surfaceCard rounded-b-lg">
+        <button onclick="closeModal('upload-modal')" class="px-4 py-1.5 border border-textMuted text-textPrimary rounded hover:border-textPrimary transition-colors text-sm font-bold">Cancel</button>
+        <button onclick="autoAssignTasks()" class="px-4 py-1.5 bg-accentPurple text-white rounded hover:bg-opacity-90 transition-colors text-sm font-bold">Auto-assign Tasks</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Deploy All Modal -->
+  <div id="deploy-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center">
+    <div class="absolute inset-0 bg-black/60" onclick="closeModal('deploy-modal')"></div>
+    <div class="relative bg-bgBase border border-borderDark rounded-lg w-[600px] max-h-[80vh] flex flex-col">
+      <div class="p-4 border-b border-borderDark flex justify-between items-center shrink-0">
+        <h2 class="text-lg font-bold text-textPrimary">Deploy Cluster</h2>
+        <button onclick="closeModal('deploy-modal')" class="text-textMuted hover:text-textPrimary">&times;</button>
+      </div>
+      <div class="p-4 overflow-y-auto no-scrollbar flex flex-col gap-6">
+        <div>
+          <h3 class="text-[10px] font-bold text-textMuted uppercase tracking-wider mb-2">Devices</h3>
+          <div id="deploy-device-list" class="flex flex-col gap-2">
+            <!-- Injected list -->
+          </div>
+        </div>
+        <div>
+          <h3 class="text-[10px] font-bold text-textMuted uppercase tracking-wider mb-2">Generated Config</h3>
+          <pre id="deploy-json" class="bg-surfaceCard border border-borderDark rounded p-3 text-xs text-textPrimary font-mono overflow-x-auto"></pre>
+        </div>
+      </div>
+      <div class="p-4 border-t border-borderDark flex justify-end gap-2 shrink-0 bg-surfaceCard rounded-b-lg">
+        <button onclick="closeModal('deploy-modal')" class="px-4 py-1.5 border border-textMuted text-textPrimary rounded hover:border-textPrimary transition-colors text-sm font-bold">Close</button>
+        <button onclick="copyDeployConfig()" class="px-4 py-1.5 bg-accentPurple text-white rounded hover:bg-opacity-90 transition-colors flex items-center gap-2 text-sm font-bold">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
+            <path fill-rule="evenodd" d="M4 2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zm2-1a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1zM2 5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-1h1v1a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1v1z"/>
+          </svg>
+          Copy JSON
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // State
+    const deviceTypes = {
+      'Raspberry Pi': {
+        color: 'accentPurple',
+        hex: '#7F77DD',
+        badge: 'Pi',
+        caps: ['ml_inference', 'storage', 'network', 'python']
+      },
+      'ESP32': {
+        color: 'accentTeal',
+        hex: '#1D9E75',
+        badge: 'ESP',
+        caps: ['analog_in', 'pwm', 'wifi', 'ble']
+      },
+      'Arduino': {
+        color: 'accentAmber',
+        hex: '#BA7517',
+        badge: 'UNO',
+        caps: ['analog_in', 'pwm', 'gpio', 'realtime']
+      },
+      'Linux PC': {
+        color: 'accentBlue',
+        hex: '#185FA5',
+        badge: 'PC',
+        caps: ['ml_inference', 'storage', 'docker', 'network']
+      }
+    };
+
+    const connectionLatencies = {
+      'Gigabit Ethernet': { range: '~0.1–0.3ms', val: 0.2, color: 'bg-green-600' },
+      'MQTT over WiFi': { range: '~10–50ms', val: 30, color: 'bg-red-600' },
+      'USB Serial': { range: '~1–8ms', val: 4, color: 'bg-amber-600' },
+      'I2C 400kHz': { range: '~0.1–0.3ms', val: 0.2, color: 'bg-green-600' },
+      'Fiber + Switch': { range: '~0.01–0.1ms', val: 0.05, color: 'bg-green-600' }
+    };
+
+    let devices = {};
+    let selectedId = null;
+    let nextId = 1;
+
+    // Canvas Drag State
+    let isDragging = false;
+    let dragOffsetX = 0;
+    let dragOffsetY = 0;
+
+    // File Upload
+    function handleFileUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      document.getElementById('workflow-filename').textContent = file.name;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        document.getElementById('workflow-yaml').value = ev.target.result;
+      };
+      reader.readAsText(file);
+    }
+
+    // Drag and Drop from Sidebar
+    function handleSidebarDragStart(e, type) {
+      e.dataTransfer.setData('deviceType', type);
+      e.dataTransfer.effectAllowed = 'copy';
+    }
+
+    function handleDragOver(e) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+    }
+
+    function handleDrop(e) {
+      e.preventDefault();
+      const type = e.dataTransfer.getData('deviceType');
+      if (!type || !deviceTypes[type]) return;
+
+      const canvas = document.getElementById('canvas');
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left - 100; // rough center offset
+      const y = e.clientY - rect.top - 40;
+
+      const id = 'dev_' + Date.now() + '_' + nextId++;
+      
+      const typeData = deviceTypes[type];
+      
+      // Init device caps as all true by default
+      const defaultCaps = {};
+      typeData.caps.forEach(c => defaultCaps[c] = true);
+
+      devices[id] = {
+        id,
+        type,
+        name: `${type} ${nextId - 1}`,
+        host: '',
+        x,
+        y,
+        caps: defaultCaps,
+        connection: 'Gigabit Ethernet',
+        masterId: null,
+        flashMethod: 'USB Serial',
+        tasks: []
+      };
+
+      document.getElementById('empty-state').classList.add('hidden');
+      renderCanvas();
+      selectDevice(id);
+    }
+
+    // Canvas Drag Events
+    document.addEventListener('mousemove', (e) => {
+      if (isDragging && selectedId && devices[selectedId]) {
+        const canvas = document.getElementById('canvas');
+        const rect = canvas.getBoundingClientRect();
+        
+        let nx = e.clientX - rect.left - dragOffsetX;
+        let ny = e.clientY - rect.top - dragOffsetY;
+        
+        // boundary constraints (optional but good)
+        if (nx < 0) nx = 0;
+        if (ny < 0) ny = 0;
+        
+        devices[selectedId].x = nx;
+        devices[selectedId].y = ny;
+        renderCanvas();
+      }
+    });
+
+    document.addEventListener('mouseup', () => {
+      isDragging = false;
+    });
+
+    // Canvas Rendering
+    function renderCanvas() {
+      const canvas = document.getElementById('canvas');
+      const svg = document.getElementById('connections-svg');
+      
+      // Clear existing device cards
+      document.querySelectorAll('.canvas-card').forEach(el => el.remove());
+      
+      // Clear SVG lines
+      svg.innerHTML = '';
+
+      let hasDevices = false;
+
+      for (const id in devices) {
+        hasDevices = true;
+        const dev = devices[id];
+        const t = deviceTypes[dev.type];
+        
+        const isSelected = id === selectedId;
+        const borderClass = isSelected ? 'border-accentPurple shadow-[0_0_0_1px_#7F77DD]' : 'border-borderDark hover:border-textMuted';
+        
+        let tasksHtml = '<div class="text-textMuted text-xs mt-3 italic">No tasks assigned</div>';
+        if (dev.tasks.length > 0) {
+          tasksHtml = '<div class="mt-3 flex flex-col gap-1.5">';
+          dev.tasks.forEach(task => {
+            tasksHtml += `<div class="bg-bgBase border border-borderDark rounded px-2 py-1 text-[10px] font-mono text-textPrimary flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-accentPurple"></span> ${task}
+            </div>`;
+          });
+          tasksHtml += '</div>';
+        }
+
+        const el = document.createElement('div');
+        el.className = `canvas-card absolute bg-surfaceCard border ${borderClass} rounded-lg w-[200px] cursor-pointer transition-colors z-10`;
+        el.style.left = dev.x + 'px';
+        el.style.top = dev.y + 'px';
+        
+        el.onmousedown = (e) => {
+          e.stopPropagation();
+          selectDevice(id);
+          isDragging = true;
+          const rect = canvas.getBoundingClientRect();
+          dragOffsetX = e.clientX - rect.left - dev.x;
+          dragOffsetY = e.clientY - rect.top - dev.y;
+        };
+
+        el.innerHTML = `
+          <div class="h-1.5 w-full rounded-t-lg" style="background-color: ${t.hex}"></div>
+          <div class="p-3 pb-4">
+            <div class="flex justify-between items-start mb-1.5">
+              <div class="font-bold text-textPrimary truncate mr-2">${dev.name}</div>
+              <div class="w-2 h-2 rounded-full mt-1.5 shrink-0 ${dev.host ? 'bg-green-500' : 'bg-gray-500'}" title="${dev.host ? 'Configured' : 'Unconfigured'}"></div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold text-white uppercase tracking-wider" style="background-color: ${t.hex}">${t.badge}</span>
+              <span class="text-xs text-textMuted font-mono truncate">${dev.host || 'unconfigured'}</span>
+            </div>
+            ${tasksHtml}
+          </div>
+        `;
+        canvas.appendChild(el);
+
+        // Draw line if this device has a master
+        if (dev.masterId && devices[dev.masterId]) {
+          const master = devices[dev.masterId];
+          const x1 = master.x + 100; // Center X of master card
+          const y1 = master.y + 40;  // Approx top/center Y of master card
+          const x2 = dev.x + 100;    // Center X of slave card
+          const y2 = dev.y + 40;     // Approx top/center Y of slave card
+          
+          const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          
+          // Smooth bezier curve
+          const offset = Math.abs(x2 - x1) / 2;
+          const dStr = `M ${x1} ${y1} C ${x1 + offset} ${y1}, ${x2 - offset} ${y2}, ${x2} ${y2}`;
+          
+          path.setAttribute("d", dStr);
+          path.setAttribute("stroke", dev.type === 'ESP32' || dev.type === 'Arduino' ? '#1D9E75' : '#6B7A99'); 
+          path.setAttribute("stroke-width", "2");
+          path.setAttribute("fill", "none");
+          // path.setAttribute("stroke-dasharray", "4 4"); // dashed line
+          
+          // Arrow marker optional, keeping it simple
+          svg.appendChild(path);
+        }
+      }
+
+      if (!hasDevices) {
+        document.getElementById('empty-state').classList.remove('hidden');
+      }
+
+      updateTopologySummary();
+    }
+
+    function handleCanvasClick(e) {
+      if (e.target === document.getElementById('canvas') || e.target === document.getElementById('empty-state') || e.target === document.getElementById('connections-svg')) {
+        selectDevice(null);
+      }
+    }
+
+    // Selection & Config
+    function selectDevice(id) {
+      selectedId = id;
+      renderCanvas();
+
+      const empty = document.getElementById('right-empty');
+      const content = document.getElementById('right-content');
+
+      if (!id || !devices[id]) {
+        empty.classList.remove('hidden');
+        content.classList.add('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      content.classList.remove('hidden');
+
+      const dev = devices[id];
+      const t = deviceTypes[dev.type];
+
+      document.getElementById('config-type-badge').textContent = t.badge;
+      document.getElementById('config-type-badge').style.backgroundColor = t.hex;
+      document.getElementById('config-type-name').textContent = dev.type;
+      
+      document.getElementById('config-name').value = dev.name;
+      document.getElementById('config-host').value = dev.host;
+
+      // Populate Master Select
+      const masterSelect = document.getElementById('config-master');
+      masterSelect.innerHTML = '<option value="">None (Standalone / Master)</option>';
+      Object.values(devices).forEach(d => {
+        if (d.id !== id) { // cannot be own master
+          masterSelect.innerHTML += `<option value="${d.id}">${d.name}</option>`;
+        }
+      });
+      masterSelect.value = dev.masterId || '';
+
+      // Flash Method
+      document.getElementById('config-flash').value = dev.flashMethod || 'USB Serial';
+
+      // Render caps
+      const capsContainer = document.getElementById('config-capabilities');
+      capsContainer.innerHTML = '';
+      t.caps.forEach(cap => {
+        const isChecked = dev.caps[cap];
+        capsContainer.innerHTML += `
+          <label class="flex items-center gap-2 cursor-pointer group">
+            <div class="relative flex items-center justify-center w-4 h-4 rounded border border-borderDark bg-bgBase group-hover:border-accentPurple transition-colors">
+              <input type="checkbox" class="absolute opacity-0 w-full h-full cursor-pointer" onchange="updateCap('${cap}', this.checked)" ${isChecked ? 'checked' : ''} />
+              <svg class="w-3 h-3 text-accentPurple pointer-events-none ${isChecked ? 'block' : 'hidden'}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </div>
+            <span class="text-sm text-textPrimary font-mono">${cap}</span>
+          </label>
+        `;
+      });
+
+      // Update connection
+      document.getElementById('config-connection').value = dev.connection;
+      updateConnectionBadge(dev.connection);
+    }
+
+    function updateDeviceField(field, value) {
+      if (!selectedId) return;
+      
+      // Handle setting master
+      if (field === 'masterId') {
+        if (value === "") value = null;
+        // Avoid cyclic references (simple check, full check would be recursive)
+        if (value && devices[value] && devices[value].masterId === selectedId) {
+          alert("Cannot create cyclic master-slave dependency.");
+          selectDevice(selectedId); // reset UI
+          return;
+        }
+      }
+
+      devices[selectedId][field] = value;
+      renderCanvas();
+    }
+
+    function updateCap(cap, checked) {
+      if (!selectedId) return;
+      devices[selectedId].caps[cap] = checked;
+    }
+
+    function updateConnection(val) {
+      if (!selectedId) return;
+      devices[selectedId].connection = val;
+      updateConnectionBadge(val);
+      updateTopologySummary();
+    }
+
+    function updateConnectionBadge(val) {
+      const b = document.getElementById('config-latency-badge');
+      const info = connectionLatencies[val];
+      b.className = `px-2 py-0.5 rounded text-[10px] font-bold text-white uppercase tracking-wider ${info.color}`;
+      b.textContent = info.range;
+    }
+
+    function flashSelectedDevice() {
+      if (!selectedId) return;
+      const dev = devices[selectedId];
+      alert(`Initiating flash for '${dev.name}' (${dev.type}).\n\nMethod: ${dev.flashMethod}\nHost/IP: ${dev.host || 'Unconfigured'}\n\n[Prototype: Flashing simulated successfully.]`);
+    }
+
+    function deleteSelectedDevice() {
+      if (!selectedId) return;
+      const idToDelete = selectedId;
+      
+      // Remove any master references to this device
+      Object.values(devices).forEach(d => {
+        if (d.masterId === idToDelete) {
+          d.masterId = null;
+        }
+      });
+
+      delete devices[idToDelete];
+      selectDevice(null);
+      updateTopologySummary();
+    }
+
+    // Top Bar Summary
+    function updateTopologySummary() {
+      const count = Object.keys(devices).length;
+      let maxVal = 0;
+      Object.values(devices).forEach(d => {
+        const v = connectionLatencies[d.connection].val;
+        if (v > maxVal) maxVal = v;
+      });
+
+      const summary = document.getElementById('topology-summary');
+      if (count === 0) {
+        summary.innerHTML = `Topology: 0 devices &middot; Slowest link: 0ms`;
+      } else {
+        summary.innerHTML = `Topology: ${count} device${count > 1 ? 's' : ''} &middot; Slowest link: ${maxVal}ms`;
+      }
+    }
+
+    // Modals
+    function openModal(id) {
+      if (id === 'deploy-modal') prepareDeployModal();
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    // Task Assignment
+    function autoAssignTasks() {
+      const yaml = document.getElementById('workflow-yaml').value;
+      
+      const lines = yaml.split('\n');
+      const tasks = [];
+      let currentTask = null;
+      
+      lines.forEach(line => {
+        if (line.includes('- task:')) {
+          currentTask = { name: line.split('- task:')[1].trim(), needs: [] };
+          tasks.push(currentTask);
+        } else if (line.includes('needs:') && currentTask) {
+          const match = line.match(/\[(.*?)\]/);
+          if (match) {
+            currentTask.needs = match[1].split(',').map(s => s.trim());
+          }
+        }
+      });
+
+      // Clear all tasks
+      Object.values(devices).forEach(d => d.tasks = []);
+
+      // Assign tasks greedily
+      tasks.forEach(task => {
+        // Find first device that has all needs enabled
+        const suitable = Object.values(devices).find(d => {
+          return task.needs.every(need => d.caps[need] === true);
+        });
+        if (suitable) {
+          suitable.tasks.push(task.name);
+        }
+      });
+
+      renderCanvas();
+      closeModal('upload-modal');
+    }
+
+    // Deploy
+    function prepareDeployModal() {
+      const list = document.getElementById('deploy-device-list');
+      list.innerHTML = '';
+
+      const devArray = Object.values(devices);
+      if (devArray.length === 0) {
+        list.innerHTML = '<div class="text-textMuted text-sm italic">No devices in topology.</div>';
+      }
+
+      const outJson = [];
+
+      devArray.forEach(d => {
+        // Build list item
+        const t = deviceTypes[d.type];
+        const tasksStr = d.tasks.length > 0 ? d.tasks.join(', ') : 'None';
+        const masterStr = d.masterId && devices[d.masterId] ? devices[d.masterId].name : 'None';
+
+        list.innerHTML += `
+          <div class="bg-surfaceCard border border-borderDark rounded p-3 flex justify-between items-center">
+            <div>
+              <div class="font-bold text-textPrimary flex items-center gap-2">
+                ${d.name} <span class="px-1.5 py-0.5 rounded text-[10px] text-white uppercase tracking-wider" style="background-color: ${t.hex}">${t.badge}</span>
+              </div>
+              <div class="text-xs text-textMuted font-mono mt-1">${d.host || '127.0.0.1'} &middot; Master: ${masterStr}</div>
+            </div>
+            <div class="text-right">
+              <div class="text-[10px] font-bold text-textMuted uppercase tracking-wider">Tasks</div>
+              <div class="text-xs font-mono text-textPrimary mt-1">${tasksStr}</div>
+            </div>
+          </div>
+        `;
+
+        // Build json
+        outJson.push({
+          id: d.id,
+          name: d.name,
+          type: d.type,
+          host: d.host || null,
+          connection: d.connection,
+          masterId: d.masterId,
+          flashMethod: d.flashMethod,
+          capabilities: Object.keys(d.caps).filter(k => d.caps[k]),
+          tasks: d.tasks
+        });
+      });
+
+      const configObj = {
+        apiVersion: 'v1alpha1',
+        kind: 'ClusterTopology',
+        metadata: {
+          generatedAt: new Date().toISOString()
+        },
+        spec: {
+          nodes: outJson
+        }
+      };
+
+      document.getElementById('deploy-json').textContent = JSON.stringify(configObj, null, 2);
+    }
+
+    function copyDeployConfig() {
+      const text = document.getElementById('deploy-json').textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        alert('Config copied to clipboard!');
+      });
+    }
+
+    // Init
+    updateTopologySummary();
+
+  </script>
+</body>
+</html>
