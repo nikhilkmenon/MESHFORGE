@@ -12,6 +12,11 @@ dist
 dist-ssr
 *.local
 
+# Secrets — never commit the LLM API key
+API KEY
+.env
+venv/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

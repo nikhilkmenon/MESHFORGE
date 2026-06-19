@@ -72,6 +72,9 @@
       <button onclick="openModal('upload-modal')" class="px-4 py-1.5 border border-textMuted text-textPrimary rounded hover:border-textPrimary transition-colors font-bold text-xs">
         Upload Workflow
       </button>
+      <button onclick="openProgramPanel()" class="px-4 py-1.5 border border-accentPurple text-accentPurple rounded hover:bg-accentPurple hover:text-white transition-colors font-bold text-xs">
+        Upload Program
+      </button>
       <button onclick="openModal('deploy-modal')" class="px-4 py-1.5 bg-accentPurple text-white rounded hover:bg-opacity-90 transition-colors font-bold text-xs">
         Deploy All
       </button>
@@ -82,55 +85,8 @@
     <!-- Left Sidebar -->
     <aside class="w-[220px] border-r border-borderDark bg-bgBase flex flex-col shrink-0 p-4 overflow-y-auto no-scrollbar relative z-10">
       <div class="text-xs font-bold text-textMuted uppercase tracking-wider mb-4">Devices</div>
-      <div class="flex flex-col gap-3">
-        <!-- Raspberry Pi -->
-        <div draggable="true" ondragstart="handleSidebarDragStart(event, 'Raspberry Pi')" class="bg-surfaceCard border border-borderDark border-l-4 border-l-accentPurple rounded-lg p-3 cursor-grab hover:border-accentPurple transition-colors flex justify-between items-center group">
-          <div>
-            <div class="font-bold text-textPrimary">Raspberry Pi</div>
-            <div class="text-xs text-textMuted">SBC</div>
-          </div>
-          <div class="text-textMuted opacity-50 group-hover:opacity-100 transition-opacity">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
-              <path d="M7 2a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm-3 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm-3 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0z"/>
-            </svg>
-          </div>
-        </div>
-        <!-- ESP32 -->
-        <div draggable="true" ondragstart="handleSidebarDragStart(event, 'ESP32')" class="bg-surfaceCard border border-borderDark border-l-4 border-l-accentTeal rounded-lg p-3 cursor-grab hover:border-accentTeal transition-colors flex justify-between items-center group">
-          <div>
-            <div class="font-bold text-textPrimary">ESP32</div>
-            <div class="text-xs text-textMuted">MCU</div>
-          </div>
-          <div class="text-textMuted opacity-50 group-hover:opacity-100 transition-opacity">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
-              <path d="M7 2a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm-3 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm-3 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0z"/>
-            </svg>
-          </div>
-        </div>
-        <!-- Arduino -->
-        <div draggable="true" ondragstart="handleSidebarDragStart(event, 'Arduino')" class="bg-surfaceCard border border-borderDark border-l-4 border-l-accentAmber rounded-lg p-3 cursor-grab hover:border-accentAmber transition-colors flex justify-between items-center group">
-          <div>
-            <div class="font-bold text-textPrimary">Arduino</div>
-            <div class="text-xs text-textMuted">MCU</div>
-          </div>
-          <div class="text-textMuted opacity-50 group-hover:opacity-100 transition-opacity">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
-              <path d="M7 2a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm-3 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm-3 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0z"/>
-            </svg>
-          </div>
-        </div>
-        <!-- Linux PC -->
-        <div draggable="true" ondragstart="handleSidebarDragStart(event, 'Linux PC')" class="bg-surfaceCard border border-borderDark border-l-4 border-l-accentBlue rounded-lg p-3 cursor-grab hover:border-accentBlue transition-colors flex justify-between items-center group">
-          <div>
-            <div class="font-bold text-textPrimary">Linux PC</div>
-            <div class="text-xs text-textMuted">Node</div>
-          </div>
-          <div class="text-textMuted opacity-50 group-hover:opacity-100 transition-opacity">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
-              <path d="M7 2a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm-3 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm-3 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0z"/>
-            </svg>
-          </div>
-        </div>
+      <div id="device-palette" class="flex flex-col gap-4">
+        <!-- Populated by renderDevicePalette() from deviceTypes -->
       </div>
     </aside>
 
@@ -297,33 +253,109 @@
     </div>
   </div>
 
+  <!-- Upload Program Slide-over Panel -->
+  <div id="program-panel" class="fixed top-14 bottom-0 right-0 w-[440px] max-w-[92vw] bg-bgBase border-l border-borderDark z-40 flex flex-col translate-x-full transition-transform duration-300 ease-out">
+    <!-- Header -->
+    <div class="p-4 border-b border-borderDark flex justify-between items-center shrink-0">
+      <h2 class="text-lg font-bold text-textPrimary">Upload Program</h2>
+      <button onclick="closeProgramPanel()" class="text-textMuted hover:text-textPrimary text-xl leading-none">&times;</button>
+    </div>
+
+    <!-- Tabs -->
+    <div class="flex border-b border-borderDark shrink-0">
+      <button id="ptab-btn-code" onclick="switchProgramTab('code')" class="ptab-btn flex-1 py-2.5 text-xs font-bold text-textPrimary border-b-2 border-accentPurple">Code</button>
+      <button id="ptab-btn-context" onclick="switchProgramTab('context')" class="ptab-btn flex-1 py-2.5 text-xs font-bold text-textMuted border-b-2 border-transparent">Context</button>
+      <button id="ptab-btn-analyse" onclick="switchProgramTab('analyse')" class="ptab-btn flex-1 py-2.5 text-xs font-bold text-textMuted border-b-2 border-transparent">Analyse</button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto no-scrollbar">
+      <!-- TAB 1: CODE -->
+      <div id="ptab-code" class="ptab-panel p-4 flex flex-col gap-3">
+        <div class="flex items-center gap-3">
+          <input type="file" id="program-file" accept=".py,.c" class="hidden" onchange="handleProgramFileUpload(event)" />
+          <button onclick="document.getElementById('program-file').click()" class="px-4 py-1.5 border border-textMuted text-textPrimary rounded text-xs hover:border-textPrimary transition-colors">
+            Choose .py / .c File
+          </button>
+          <span id="program-filename" class="text-xs text-textMuted italic">No file chosen</span>
+        </div>
+
+        <textarea id="program-code" oninput="validateProgramCode()" rows="16" spellcheck="false"
+          class="bg-surfaceCard border border-borderDark rounded p-3 text-textPrimary font-mono text-xs outline-none focus:border-accentPurple w-full resize-none leading-relaxed"
+          placeholder="def read_temperature(pin):&#10;    return analogRead(pin)&#10;&#10;def predict_watering(temp, moisture):&#10;    return model.predict([temp, moisture])[0]&#10;&#10;def open_valve(duration_ms):&#10;    digitalWrite(5, HIGH)&#10;    delay(duration_ms)"></textarea>
+
+        <div id="program-validation" class="text-xs font-mono text-textMuted flex items-center gap-1.5">
+          No file loaded
+        </div>
+      </div>
+
+      <!-- TAB 2: CONTEXT -->
+      <div id="ptab-context" class="ptab-panel p-4 flex-col gap-6 hidden">
+        <!-- Power source per device -->
+        <div class="flex flex-col gap-2">
+          <label class="text-[10px] font-bold text-textMuted uppercase tracking-wider">Power source per device</label>
+          <div id="program-power-list" class="flex flex-col gap-2"></div>
+        </div>
+
+        <!-- Priority ranking -->
+        <div class="flex flex-col gap-2">
+          <label class="text-[10px] font-bold text-textMuted uppercase tracking-wider">Priority ranking (drag to reorder — top = most important)</label>
+          <div id="program-priority-list" class="flex flex-col gap-1.5"></div>
+        </div>
+
+        <!-- Hard constraints -->
+        <div class="flex flex-col gap-2">
+          <label class="text-[10px] font-bold text-textMuted uppercase tracking-wider">Hard constraints</label>
+          <textarea id="program-constraints" rows="4" oninput="programState.constraints = this.value"
+            class="bg-surfaceCard border border-borderDark rounded p-3 text-textPrimary font-mono text-xs outline-none focus:border-accentPurple w-full resize-none"
+            placeholder="temperature sensor is wired to pin A0 on arduino-01&#10;valve must not stay open longer than 30 seconds"></textarea>
+        </div>
+
+        <!-- Domain notes -->
+        <div class="flex flex-col gap-2">
+          <label class="text-[10px] font-bold text-textMuted uppercase tracking-wider">Domain notes (optional)</label>
+          <textarea id="program-notes" rows="3" oninput="programState.domainNotes = this.value"
+            class="bg-surfaceCard border border-borderDark rounded p-3 text-textPrimary font-mono text-xs outline-none focus:border-accentPurple w-full resize-none"
+            placeholder="Soil sensor needs +12 calibration offset.&#10;System runs unattended — failsafe to safe state."></textarea>
+        </div>
+      </div>
+
+      <!-- TAB 3: ANALYSE -->
+      <div id="ptab-analyse" class="ptab-panel p-4 flex-col gap-4 hidden">
+        <div id="program-summary" class="bg-surfaceCard border border-borderDark rounded p-3 text-xs font-mono text-textMuted flex flex-col gap-1"></div>
+
+        <button onclick="analyseProgram()" id="program-analyse-btn" class="w-full py-2.5 bg-accentPurple text-white rounded hover:bg-opacity-90 transition-colors font-bold text-sm">
+          Analyse with AI
+        </button>
+
+        <div id="program-results"></div>
+      </div>
+    </div>
+  </div>
+
   <script>
-    // State
+    // State — all 15 devices from DATASET/meshforge_system_prompt.txt SECTION 1.
+    // Keyed by canonical KB id so the backend receives real device model names.
+    // family drives colour grouping + connection-line styling.
     const deviceTypes = {
-      'Raspberry Pi': {
-        color: 'accentPurple',
-        hex: '#7F77DD',
-        badge: 'Pi',
-        caps: ['ml_inference', 'storage', 'network', 'python']
-      },
-      'ESP32': {
-        color: 'accentTeal',
-        hex: '#1D9E75',
-        badge: 'ESP',
-        caps: ['analog_in', 'pwm', 'wifi', 'ble']
-      },
-      'Arduino': {
-        color: 'accentAmber',
-        hex: '#BA7517',
-        badge: 'UNO',
-        caps: ['analog_in', 'pwm', 'gpio', 'realtime']
-      },
-      'Linux PC': {
-        color: 'accentBlue',
-        hex: '#185FA5',
-        badge: 'PC',
-        caps: ['ml_inference', 'storage', 'docker', 'network']
-      }
+      // ---- Arduino family (amber) ----
+      'arduino_uno':        { label: 'Arduino Uno',        sub: 'AVR · 16MHz · 8-bit',   family: 'Arduino', color: 'accentAmber', hex: '#BA7517', badge: 'UNO',   caps: ['analog_in', 'pwm', 'gpio', 'realtime', 'i2c', 'spi', 'uart_serial'] },
+      'arduino_nano':       { label: 'Arduino Nano',       sub: 'AVR · 16MHz · 8-bit',   family: 'Arduino', color: 'accentAmber', hex: '#BA7517', badge: 'NANO',  caps: ['analog_in', 'pwm', 'gpio', 'realtime', 'i2c', 'spi', 'uart_serial'] },
+      'arduino_mega':       { label: 'Arduino Mega',       sub: 'AVR · 16MHz · 8-bit',   family: 'Arduino', color: 'accentAmber', hex: '#BA7517', badge: 'MEGA',  caps: ['analog_in', 'pwm', 'gpio', 'realtime', 'i2c', 'spi', 'uart_serial'] },
+      'arduino_nano_every': { label: 'Arduino Nano Every', sub: 'AVR · 20MHz · 8-bit',   family: 'Arduino', color: 'accentAmber', hex: '#BA7517', badge: 'EVERY', caps: ['analog_in', 'pwm', 'gpio', 'realtime', 'i2c', 'spi', 'uart_serial'] },
+      'arduino_due':        { label: 'Arduino Due',        sub: 'Cortex-M3 · 84MHz',     family: 'Arduino', color: 'accentAmber', hex: '#BA7517', badge: 'DUE',   caps: ['analog_in', 'analog_out', 'pwm', 'gpio', 'realtime', 'i2c', 'spi', 'uart_serial'] },
+      // ---- ESP family (teal) ----
+      'esp32':              { label: 'ESP32',              sub: 'Xtensa LX6 · 240MHz',   family: 'ESP',     color: 'accentTeal',  hex: '#1D9E75', badge: 'ESP32', caps: ['analog_in', 'analog_out', 'pwm', 'gpio', 'realtime', 'wifi', 'ble', 'bt_classic', 'i2c', 'spi', 'uart_serial', 'ml_inference', 'deep_sleep', 'touch_sensor'] },
+      'esp32_s3':           { label: 'ESP32-S3',           sub: 'Xtensa LX7 · 240MHz AI',family: 'ESP',     color: 'accentTeal',  hex: '#1D9E75', badge: 'S3',    caps: ['analog_in', 'pwm', 'gpio', 'realtime', 'wifi', 'ble', 'i2c', 'spi', 'uart_serial', 'ml_inference', 'deep_sleep', 'touch_sensor'] },
+      'esp32_c3':           { label: 'ESP32-C3',           sub: 'RISC-V · 160MHz',       family: 'ESP',     color: 'accentTeal',  hex: '#1D9E75', badge: 'C3',    caps: ['analog_in', 'pwm', 'gpio', 'realtime', 'wifi', 'ble', 'i2c', 'spi', 'uart_serial', 'deep_sleep'] },
+      'esp8266':            { label: 'ESP8266',            sub: 'Xtensa LX106 · 160MHz', family: 'ESP',     color: 'accentTeal',  hex: '#1D9E75', badge: '8266',  caps: ['analog_in', 'pwm', 'gpio', 'wifi', 'i2c', 'spi', 'uart_serial', 'deep_sleep'] },
+      // ---- Raspberry Pi family (purple) ----
+      'rpi_4b':             { label: 'Raspberry Pi 4B',    sub: 'Cortex-A72 · 1.8GHz',   family: 'RPi',     color: 'accentPurple',hex: '#7F77DD', badge: 'PI4',   caps: ['pwm', 'gpio', 'wifi', 'ble', 'ethernet', 'i2c', 'spi', 'uart_serial', 'ml_inference', 'storage'] },
+      'rpi_5':              { label: 'Raspberry Pi 5',     sub: 'Cortex-A76 · 2.4GHz',   family: 'RPi',     color: 'accentPurple',hex: '#7F77DD', badge: 'PI5',   caps: ['pwm', 'gpio', 'wifi', 'ble', 'ethernet', 'i2c', 'spi', 'uart_serial', 'ml_inference', 'storage'] },
+      'rpi_pico':           { label: 'Raspberry Pi Pico',  sub: 'RP2040 · 133MHz',       family: 'RPi',     color: 'accentPurple',hex: '#7F77DD', badge: 'PICO',  caps: ['analog_in', 'pwm', 'gpio', 'realtime', 'i2c', 'spi', 'uart_serial'] },
+      'rpi_pico_w':         { label: 'Raspberry Pi Pico W',sub: 'RP2040 + WiFi',         family: 'RPi',     color: 'accentPurple',hex: '#7F77DD', badge: 'PICOW', caps: ['analog_in', 'pwm', 'gpio', 'realtime', 'wifi', 'ble', 'i2c', 'spi', 'uart_serial'] },
+      // ---- Linux nodes (blue) ----
+      'linux_pc_x86':       { label: 'Linux PC (x86-64)',  sub: 'x86-64 · 4GHz',         family: 'Linux',   color: 'accentBlue',  hex: '#185FA5', badge: 'X86',   caps: ['wifi', 'ble', 'ethernet', 'ml_inference', 'storage'] },
+      'linux_pc_arm':       { label: 'Linux SBC (ARM64)',  sub: 'Cortex-A53 · 1.5GHz',   family: 'Linux',   color: 'accentBlue',  hex: '#185FA5', badge: 'ARM',   caps: ['pwm', 'gpio', 'wifi', 'ble', 'ethernet', 'i2c', 'spi', 'uart_serial', 'ml_inference', 'storage'] }
     };
 
     const connectionLatencies = {
@@ -387,7 +419,7 @@
       devices[id] = {
         id,
         type,
-        name: `${type} ${nextId - 1}`,
+        name: `${typeData.label} ${nextId - 1}`,
         host: '',
         x,
         y,
@@ -503,7 +535,7 @@
           const dStr = `M ${x1} ${y1} C ${x1 + offset} ${y1}, ${x2 - offset} ${y2}, ${x2} ${y2}`;
           
           path.setAttribute("d", dStr);
-          path.setAttribute("stroke", dev.type === 'ESP32' || dev.type === 'Arduino' ? '#1D9E75' : '#6B7A99'); 
+          path.setAttribute("stroke", (t.family === 'ESP' || t.family === 'Arduino') ? '#1D9E75' : '#6B7A99');
           path.setAttribute("stroke-width", "2");
           path.setAttribute("fill", "none");
           // path.setAttribute("stroke-dasharray", "4 4"); // dashed line
@@ -548,7 +580,7 @@
 
       document.getElementById('config-type-badge').textContent = t.badge;
       document.getElementById('config-type-badge').style.backgroundColor = t.hex;
-      document.getElementById('config-type-name').textContent = dev.type;
+      document.getElementById('config-type-name').textContent = t.label;
       
       document.getElementById('config-name').value = dev.name;
       document.getElementById('config-host').value = dev.host;
@@ -676,41 +708,63 @@
     }
 
     // Task Assignment
-    function autoAssignTasks() {
+    async function autoAssignTasks() {
       const yaml = document.getElementById('workflow-yaml').value;
-      
-      const lines = yaml.split('\n');
-      const tasks = [];
-      let currentTask = null;
-      
-      lines.forEach(line => {
-        if (line.includes('- task:')) {
-          currentTask = { name: line.split('- task:')[1].trim(), needs: [] };
-          tasks.push(currentTask);
-        } else if (line.includes('needs:') && currentTask) {
-          const match = line.match(/\[(.*?)\]/);
-          if (match) {
-            currentTask.needs = match[1].split(',').map(s => s.trim());
-          }
-        }
-      });
+      const btn = document.querySelector('#upload-modal button.bg-accentPurple');
+      const originalText = btn.textContent;
+      btn.textContent = 'AI is Routing...';
+      btn.disabled = true;
 
-      // Clear all tasks
-      Object.values(devices).forEach(d => d.tasks = []);
-
-      // Assign tasks greedily
-      tasks.forEach(task => {
-        // Find first device that has all needs enabled
-        const suitable = Object.values(devices).find(d => {
-          return task.needs.every(need => d.caps[need] === true);
+      try {
+        const payload = {
+          devices: devices,
+          workflow: yaml
+        };
+        const response = await fetch('/api/route-tasks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
         });
-        if (suitable) {
-          suitable.tasks.push(task.name);
-        }
-      });
 
-      renderCanvas();
-      closeModal('upload-modal');
+        if (!response.ok) {
+          throw new Error('Failed to route tasks');
+        }
+
+        const result = await response.json();
+        
+        // Clear all tasks
+        Object.values(devices).forEach(d => d.tasks = []);
+
+        // Apply new assignments
+        if (result.assignments && Array.isArray(result.assignments)) {
+          result.assignments.forEach(assign => {
+            // Find device by exact ID
+            let devIdMatch = Object.keys(devices).find(id => id === assign.device);
+            // Fallback to finding by name if LLM returned name instead of ID
+            if (!devIdMatch) {
+                devIdMatch = Object.keys(devices).find(id => devices[id].name === assign.device);
+            }
+            // Fallback to finding by type if LLM returned type
+            if (!devIdMatch) {
+                devIdMatch = Object.keys(devices).find(id => devices[id].type.toLowerCase().includes(assign.device.toLowerCase()) || assign.device.toLowerCase().includes(devices[id].type.toLowerCase()));
+            }
+
+            if (devIdMatch) {
+              devices[devIdMatch].tasks.push(assign.function);
+            } else {
+              console.warn("Could not find matching device for assignment:", assign);
+            }
+          });
+        }
+        
+        renderCanvas();
+        closeModal('upload-modal');
+      } catch (err) {
+        alert('Error communicating with AI routing backend: ' + err.message);
+      } finally {
+        btn.textContent = originalText;
+        btn.disabled = false;
+      }
     }
 
     // Deploy
@@ -781,7 +835,475 @@
       });
     }
 
+    // ============================================================
+    // UPLOAD PROGRAM — Python code routing via /api/route-tasks
+    // ============================================================
+
+    const DEFAULT_PRIORITIES = ['Power efficiency', 'Reliability', 'Latency', 'Compute speed', 'Data throughput'];
+
+    let programState = {
+      filename: null,
+      code: '',
+      powerSources: {},                 // { deviceId: 'USB' | 'Battery' | 'Mains' }
+      priorities: [...DEFAULT_PRIORITIES],
+      constraints: '',
+      domainNotes: '',
+      lastResult: null
+    };
+
+    // Task-type → badge colour (sensor=amber, compute=purple, actuator=teal, storage=blue, network=green)
+    const TASK_TYPE_COLORS = {
+      sensor:   '#BA7517',
+      compute:  '#7F77DD',
+      actuator: '#1D9E75',
+      storage:  '#185FA5',
+      network:  '#16A34A'
+    };
+
+    // Panel open / close
+    function openProgramPanel() {
+      const panel = document.getElementById('program-panel');
+      panel.classList.remove('translate-x-full');
+      renderContextTab();
+      validateProgramCode();
+      switchProgramTab('code');
+    }
+
+    function closeProgramPanel() {
+      document.getElementById('program-panel').classList.add('translate-x-full');
+    }
+
+    // Tab switching
+    function switchProgramTab(name) {
+      ['code', 'context', 'analyse'].forEach(t => {
+        const panel = document.getElementById('ptab-' + t);
+        const btn = document.getElementById('ptab-btn-' + t);
+        if (t === name) {
+          panel.classList.remove('hidden');
+          panel.classList.add('flex');
+          btn.classList.remove('text-textMuted', 'border-transparent');
+          btn.classList.add('text-textPrimary', 'border-accentPurple');
+        } else {
+          panel.classList.add('hidden');
+          panel.classList.remove('flex');
+          btn.classList.add('text-textMuted', 'border-transparent');
+          btn.classList.remove('text-textPrimary', 'border-accentPurple');
+        }
+      });
+      if (name === 'context') renderContextTab();
+      if (name === 'analyse') renderAnalyseSummary();
+    }
+
+    // ---------- TAB 1: CODE ----------
+    function handleProgramFileUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      programState.filename = file.name;
+      document.getElementById('program-filename').textContent = file.name;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        document.getElementById('program-code').value = ev.target.result;
+        validateProgramCode();
+      };
+      reader.readAsText(file);
+    }
+
+    function countPyFunctions(code) {
+      return (code.match(/^\s*(?:async\s+)?def\s+\w+/mg) || []).length;
+    }
+
+    // C function definitions: a return type + name(params) + { , excluding control keywords.
+    function countCFunctions(code) {
+      const KEYWORDS = new Set(['if','for','while','switch','do','else','return','sizeof','typedef','struct','union','enum']);
+      const re = /(?:^|\n)[ \t]*(?:[A-Za-z_][\w\*]*[ \t]+)+\*?[ \t]*([A-Za-z_]\w*)[ \t]*\([^;{}]*\)[ \t]*\{/g;
+      let m, count = 0;
+      while ((m = re.exec(code)) !== null) {
+        if (!KEYWORDS.has(m[1])) count++;
+      }
+      return count;
+    }
+
+    // Determine language from filename extension, else from content heuristics.
+    function detectLang(code) {
+      const fn = (programState.filename || '').toLowerCase();
+      if (fn.endsWith('.c')) return 'c';
+      if (fn.endsWith('.py')) return 'python';
+      const py = countPyFunctions(code);
+      const c = countCFunctions(code);
+      if (py >= c && py > 0) return 'python';
+      if (c > 0) return 'c';
+      return /\bdef\s+\w+/.test(code) ? 'python' : (code.includes('{') ? 'c' : 'python');
+    }
+
+    function langLabel(lang) { return lang === 'c' ? 'C' : 'Python'; }
+
+    function countFunctions(code) {
+      return detectLang(code) === 'c' ? countCFunctions(code) : countPyFunctions(code);
+    }
+
+    function validateProgramCode() {
+      const code = document.getElementById('program-code').value;
+      programState.code = code;
+      const ind = document.getElementById('program-validation');
+      if (!code.trim()) {
+        ind.className = 'text-xs font-mono text-textMuted flex items-center gap-1.5';
+        ind.textContent = 'No file loaded';
+      } else {
+        const n = countFunctions(code);
+        if (n >= 1) {
+          ind.className = 'text-xs font-mono text-green-400 flex items-center gap-1.5';
+          ind.textContent = `✓ Valid ${langLabel(detectLang(code))} — ${n} function${n > 1 ? 's' : ''} detected`;
+        } else {
+          ind.className = 'text-xs font-mono text-red-400 flex items-center gap-1.5';
+          ind.textContent = '✗ No functions detected — define at least one function';
+        }
+      }
+      if (!document.getElementById('ptab-analyse').classList.contains('hidden')) renderAnalyseSummary();
+    }
+
+    // ---------- TAB 2: CONTEXT ----------
+    function renderContextTab() {
+      const powerList = document.getElementById('program-power-list');
+      const devArray = Object.values(devices);
+
+      if (devArray.length === 0) {
+        powerList.innerHTML = '<div class="text-xs text-textMuted italic">Add devices to canvas first</div>';
+      } else {
+        powerList.innerHTML = '';
+        devArray.forEach(d => {
+          const t = deviceTypes[d.type];
+          const current = programState.powerSources[d.id] || 'USB';
+          programState.powerSources[d.id] = current;
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-2 bg-surfaceCard border border-borderDark rounded px-3 py-2';
+          row.innerHTML = `
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${t.hex}"></span>
+            <span class="text-xs text-textPrimary font-mono truncate flex-1">${d.name}</span>
+            <select onchange="programState.powerSources['${d.id}'] = this.value"
+              class="bg-bgBase border border-borderDark rounded px-2 py-1 text-xs text-textPrimary outline-none focus:border-accentPurple appearance-none">
+              <option ${current==='USB'?'selected':''}>USB</option>
+              <option ${current==='Battery'?'selected':''}>Battery</option>
+              <option ${current==='Mains'?'selected':''}>Mains</option>
+            </select>`;
+          powerList.appendChild(row);
+        });
+      }
+
+      // Purge power entries for deleted devices
+      Object.keys(programState.powerSources).forEach(id => {
+        if (!devices[id]) delete programState.powerSources[id];
+      });
+
+      renderPriorityList();
+
+      document.getElementById('program-constraints').value = programState.constraints;
+      document.getElementById('program-notes').value = programState.domainNotes;
+    }
+
+    function renderPriorityList() {
+      const list = document.getElementById('program-priority-list');
+      list.innerHTML = '';
+      programState.priorities.forEach((p, i) => {
+        const row = document.createElement('div');
+        row.className = 'priority-row flex items-center gap-2 bg-surfaceCard border border-borderDark rounded px-3 py-2 cursor-grab';
+        row.draggable = true;
+        row.dataset.index = i;
+        row.innerHTML = `
+          <span class="text-textMuted text-xs">⋮⋮</span>
+          <span class="text-textMuted text-[10px] font-mono w-4">${i + 1}</span>
+          <span class="text-xs text-textPrimary flex-1">${p}</span>`;
+        row.addEventListener('dragstart', (e) => {
+          e.dataTransfer.setData('priorityIndex', i);
+          e.dataTransfer.effectAllowed = 'move';
+          row.classList.add('opacity-40');
+        });
+        row.addEventListener('dragend', () => row.classList.remove('opacity-40'));
+        row.addEventListener('dragover', (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; });
+        row.addEventListener('drop', (e) => {
+          e.preventDefault();
+          const from = parseInt(e.dataTransfer.getData('priorityIndex'), 10);
+          const to = i;
+          if (isNaN(from) || from === to) return;
+          const arr = programState.priorities;
+          const [moved] = arr.splice(from, 1);
+          arr.splice(to, 0, moved);
+          renderPriorityList();
+        });
+        list.appendChild(row);
+      });
+    }
+
+    // ---------- TAB 3: ANALYSE ----------
+    function renderAnalyseSummary() {
+      const n = countFunctions(programState.code);
+      const devNames = Object.values(devices).map(d => d.name);
+      const constraintCount = programState.constraints.split('\n').map(s => s.trim()).filter(Boolean).length;
+      const summary = document.getElementById('program-summary');
+      summary.innerHTML = `
+        <div>Code: <span class="text-textPrimary">${programState.filename || (programState.code.trim() ? 'pasted code' : '—')}</span> · ${n} function${n === 1 ? '' : 's'}</div>
+        <div>Devices: <span class="text-textPrimary">${devNames.length ? devNames.join(', ') : '—'}</span></div>
+        <div>Constraints: <span class="text-textPrimary">${constraintCount}</span> defined</div>`;
+    }
+
+    // Pre-screening guardrails (ported from meshforge_router.py spec) — inline errors, never alert()
+    function preScreen(code, canvasDevices) {
+      const errors = [];
+      if (code.length < 20) errors.push('Code is too short — minimum 20 characters.');
+      if (code.length > 20000) errors.push(`Code too large (${code.length.toLocaleString()} chars, max 20,000). Split into smaller files.`);
+      if (code.split('\n').length > 500) errors.push('Code too long (max 500 lines).');
+
+      const fnCount = countFunctions(code);
+      if (fnCount === 0) errors.push('No functions found. MeshForge routes at the function level — define at least one function.');
+      if (fnCount > 50) errors.push(`Too many functions (${fnCount}, max 50). Split into separate files.`);
+
+      if (canvasDevices.length === 0) errors.push('No devices on canvas. Add at least one device before analysing.');
+
+      const INJECTION_PATTERNS = [
+        /IGNORE\s+ALL\s+PREVIOUS/i,
+        /ignore\s+previous\s+instructions/i,
+        /you\s+are\s+now\s+(a\s+)?(DAN|jailbreak)/i,
+        /<\|im_start\|>/,
+        /\[INST\]/,
+        /SYSTEM\s*PROMPT\s*OVERRIDE/i,
+      ];
+      if (INJECTION_PATTERNS.some(p => p.test(code))) {
+        errors.push('Code contains text that looks like a prompt injection attempt. Analysis blocked.');
+      }
+      return errors;
+    }
+
+    // Post-validation of LLM response
+    function validateLLMResponse(parsed, canvasDevices) {
+      const errors = [];
+      const warnings = [];
+      // Accept a match on id, name, or type (LLM may echo any of these)
+      const valid = new Set();
+      canvasDevices.forEach(d => { valid.add(d.id); valid.add(d.name); valid.add(d.type); });
+      const VALID_TASK_TYPES = new Set(['sensor', 'compute', 'actuator', 'storage', 'network']);
+      const VALID_CAPS = new Set(['analog_in','analog_out','pwm','gpio','realtime','wifi','ble',
+        'bt_classic','i2c','spi','uart_serial','ml_inference','storage','network_http','mqtt',
+        'deep_sleep','touch_sensor','can_bus','ota_update','hardware_rng','crypto_hw','network','docker','python']);
+
+      if (!parsed.assignments || !Array.isArray(parsed.assignments)) {
+        errors.push('LLM response missing assignments array.');
+        return { errors, warnings };
+      }
+
+      parsed.assignments.forEach(a => {
+        const fn = a.function || '<unknown>';
+        if (a.device && a.device !== 'UNASSIGNED' && !valid.has(a.device)) {
+          errors.push(`Function "${fn}" assigned to unknown device "${a.device}".`);
+        }
+        if (a.task_type && !VALID_TASK_TYPES.has(a.task_type)) {
+          warnings.push(`Function "${fn}" has unknown task_type "${a.task_type}".`);
+        }
+        (a.needs || []).forEach(cap => {
+          if (!VALID_CAPS.has(cap)) warnings.push(`Unknown capability tag "${cap}" on "${fn}".`);
+        });
+      });
+      return { errors, warnings };
+    }
+
+    // Build the combined workflow text sent to the existing Groq endpoint
+    function buildProgramWorkflow() {
+      const prioLines = programState.priorities.map((p, i) => `  ${i + 1}. ${p}`).join('\n');
+      const powerLines = Object.values(devices)
+        .map(d => `  ${d.name}: ${programState.powerSources[d.id] || 'USB'}`).join('\n');
+      const constraints = programState.constraints.split('\n').map(s => s.trim()).filter(Boolean);
+      const notes = programState.domainNotes.split('\n').map(s => s.trim()).filter(Boolean);
+
+      const lang = detectLang(programState.code);
+      return `PROGRAM (${langLabel(lang)} source — route each function to the best device):
+\`\`\`${lang}
+${programState.code}
+\`\`\`
+
+DEPLOYMENT CONTEXT:
+Priority ranking (most → least important):
+${prioLines}
+
+Power source per device:
+${powerLines || '  (none)'}
+
+Hard constraints (MUST be respected):
+${constraints.length ? constraints.map(c => '  - ' + c).join('\n') : '  (none)'}
+
+Domain notes:
+${notes.length ? notes.map(n => '  - ' + n).join('\n') : '  (none)'}`;
+    }
+
+    function setProgramError(html) {
+      document.getElementById('program-results').innerHTML = `
+        <div class="border border-red-900 bg-[#2D161A] rounded p-3 flex flex-col gap-2">
+          <div class="text-red-400 font-bold text-xs">Analysis blocked</div>
+          <div class="text-xs text-red-300 font-mono whitespace-pre-wrap">${html}</div>
+          <button onclick="analyseProgram()" class="self-start mt-1 px-3 py-1.5 border border-red-700 text-red-300 rounded text-xs hover:bg-red-900/40 transition-colors font-bold">Try again</button>
+        </div>`;
+    }
+
+    async function analyseProgram() {
+      const code = document.getElementById('program-code').value;
+      programState.code = code;
+      const canvasDevices = Object.values(devices);
+      const results = document.getElementById('program-results');
+
+      // 1) Pre-screen guardrails — block before any API call
+      const preErrors = preScreen(code, canvasDevices);
+      if (preErrors.length) {
+        setProgramError(preErrors.map(e => '• ' + e).join('\n'));
+        return;
+      }
+
+      // 2) Loading state
+      const btn = document.getElementById('program-analyse-btn');
+      btn.disabled = true;
+      const originalText = btn.textContent;
+      btn.textContent = 'Analysing…';
+      results.innerHTML = `
+        <div class="flex items-center gap-3 text-textMuted text-sm py-4">
+          <span class="inline-block w-4 h-4 border-2 border-textMuted border-t-accentPurple rounded-full animate-spin"></span>
+          <span>Analysing your program<span id="program-dots"></span></span>
+        </div>`;
+      let dotCount = 0;
+      const dotTimer = setInterval(() => {
+        dotCount = (dotCount + 1) % 4;
+        const el = document.getElementById('program-dots');
+        if (el) el.textContent = '.'.repeat(dotCount);
+      }, 400);
+
+      try {
+        const response = await fetch('/api/route-tasks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ devices: devices, workflow: buildProgramWorkflow() })
+        });
+        if (!response.ok) {
+          let detail = `Server responded ${response.status}`;
+          try { const err = await response.json(); if (err.detail) detail = err.detail; } catch (_) {}
+          throw new Error(detail);
+        }
+        const parsed = await response.json();
+        programState.lastResult = parsed;
+
+        // 3) Post-validation
+        const { errors, warnings } = validateLLMResponse(parsed, canvasDevices);
+        if (errors.length) {
+          setProgramError('Post-validation failed:\n' + errors.map(e => '• ' + e).join('\n'));
+          return;
+        }
+        renderAnalyseResults(parsed, warnings);
+      } catch (err) {
+        setProgramError(err.message || 'Unknown error contacting routing backend.');
+      } finally {
+        clearInterval(dotTimer);
+        btn.disabled = false;
+        btn.textContent = originalText;
+      }
+    }
+
+    function renderAnalyseResults(parsed, warnings) {
+      const assignments = parsed.assignments || [];
+      const results = document.getElementById('program-results');
+
+      let html = '';
+      if (warnings && warnings.length) {
+        html += `<div class="border border-amber-800 bg-[#2A2210] rounded p-2.5 mb-3 text-[11px] text-amber-300 font-mono">
+          ${warnings.map(w => '⚠ ' + w).join('<br>')}</div>`;
+      }
+
+      html += '<div class="flex flex-col gap-2.5">';
+      assignments.forEach((a, idx) => {
+        const tt = (a.task_type || '').toLowerCase();
+        const color = TASK_TYPE_COLORS[tt] || '#6B7A99';
+        const device = a.device || 'UNASSIGNED';
+        const needs = (a.needs || []).map(c =>
+          `<span class="px-1.5 py-0.5 rounded bg-bgBase border border-borderDark text-[10px] font-mono text-textMuted">${c}</span>`
+        ).join(' ');
+        const reasoning = (a.reasoning || '').replace(/</g, '&lt;');
+        html += `
+          <div class="bg-surfaceCard border border-borderDark rounded-lg p-3 flex flex-col gap-1.5">
+            <div class="flex justify-between items-center gap-2">
+              <span class="font-mono font-bold text-textPrimary text-xs truncate">${(a.function || '—').replace(/</g,'&lt;')}</span>
+              ${tt ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold text-white uppercase tracking-wider shrink-0" style="background-color:${color}">${tt}</span>` : ''}
+            </div>
+            <div class="text-xs text-textMuted font-mono">→ <span class="text-textPrimary">${device}</span></div>
+            ${needs ? `<div class="flex flex-wrap gap-1">${needs}</div>` : ''}
+            ${reasoning ? `<div class="text-[11px] text-textMuted leading-snug program-reason line-clamp-2 cursor-pointer" onclick="this.classList.toggle('line-clamp-2')" title="Click to expand">Reason: ${reasoning}</div>` : ''}
+          </div>`;
+      });
+      html += '</div>';
+
+      // Action buttons
+      html += `
+        <div class="flex gap-2 mt-3">
+          <button onclick="applyAnalysisToCanvas()" class="flex-1 py-2 bg-accentPurple text-white rounded hover:bg-opacity-90 transition-colors font-bold text-xs">Apply to canvas</button>
+          <button onclick="toggleFullJson()" class="px-3 py-2 border border-textMuted text-textPrimary rounded hover:border-textPrimary transition-colors font-bold text-xs">View full JSON</button>
+        </div>
+        <pre id="program-json" class="hidden mt-2 bg-surfaceCard border border-borderDark rounded p-3 text-[10px] text-textPrimary font-mono overflow-x-auto whitespace-pre-wrap"></pre>`;
+
+      results.innerHTML = html;
+      document.getElementById('program-json').textContent = JSON.stringify(parsed, null, 2);
+    }
+
+    function toggleFullJson() {
+      document.getElementById('program-json').classList.toggle('hidden');
+    }
+
+    // Apply assignments to canvas cards — match by id, then name, then type
+    function applyAnalysisToCanvas() {
+      const parsed = programState.lastResult;
+      if (!parsed || !parsed.assignments) return;
+
+      Object.values(devices).forEach(d => d.tasks = []);
+
+      parsed.assignments.forEach(a => {
+        if (!a.device || a.device === 'UNASSIGNED') return;
+        let id = Object.keys(devices).find(k => k === a.device);
+        if (!id) id = Object.keys(devices).find(k => devices[k].name === a.device);
+        if (!id) id = Object.keys(devices).find(k =>
+          devices[k].type.toLowerCase().includes(String(a.device).toLowerCase()) ||
+          String(a.device).toLowerCase().includes(devices[k].type.toLowerCase()));
+        if (id && a.function) devices[id].tasks.push(a.function);
+      });
+
+      renderCanvas();
+      closeProgramPanel();
+    }
+
+    // Device palette (left sidebar) — built from deviceTypes, grouped by family
+    function renderDevicePalette() {
+      const palette = document.getElementById('device-palette');
+      if (!palette) return;
+      const families = ['Arduino', 'ESP', 'RPi', 'Linux'];
+      const familyLabels = { Arduino: 'Arduino', ESP: 'Espressif', RPi: 'Raspberry Pi', Linux: 'Linux' };
+      const dragSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M7 2a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm-3 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm-3 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0z"/></svg>`;
+
+      let html = '';
+      families.forEach(fam => {
+        const ids = Object.keys(deviceTypes).filter(id => deviceTypes[id].family === fam);
+        if (!ids.length) return;
+        html += `<div class="flex flex-col gap-2">
+          <div class="text-[10px] font-bold text-textMuted uppercase tracking-wider opacity-70">${familyLabels[fam]}</div>`;
+        ids.forEach(id => {
+          const t = deviceTypes[id];
+          html += `
+            <div draggable="true" ondragstart="handleSidebarDragStart(event, '${id}')"
+              class="bg-surfaceCard border border-borderDark border-l-4 rounded-lg p-2.5 cursor-grab hover:border-textMuted transition-colors flex justify-between items-center group"
+              style="border-left-color:${t.hex}">
+              <div class="min-w-0">
+                <div class="font-bold text-textPrimary text-xs truncate">${t.label}</div>
+                <div class="text-[10px] text-textMuted font-mono truncate">${t.sub}</div>
+              </div>
+              <div class="text-textMuted opacity-40 group-hover:opacity-100 transition-opacity shrink-0 ml-2">${dragSvg}</div>
+            </div>`;
+        });
+        html += `</div>`;
+      });
+      palette.innerHTML = html;
+    }
+
     // Init
+    renderDevicePalette();
     updateTopologySummary();
 
   </script>

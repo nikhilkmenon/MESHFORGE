@@ -1,0 +1,725 @@
+======================================================================
+MESHFORGE HARDWARE KNOWLEDGE BASE
+Source: official datasheets. Use this as ground truth.
+======================================================================
+
+SECTION 1: DEVICE SPECIFICATIONS
+----------------------------------------------------------------------
+The following devices are supported. Specs are hard limits from datasheets.
+
+DEVICE: arduino_uno  (Uno R3)
+  CPU:         1x AVR ATmega328P @ 16 MHz, 8-bit
+  RAM:         2 KB   Flash: 32 KB   EEPROM: 1024 B
+  GPIO:        14 pins, max 40mA/pin, 200mA total
+  ADC:         6ch × 10-bit @ 9.6kSPS, max 5.0V
+  DAC:         0ch × 0-bit
+  PWM:         6ch, max 62500Hz, 8-bit
+  I2C:         1 interface(s), max 400kHz
+  SPI:         1 interface(s), max 8MHz
+  UART:        1 interface(s), max 2000000 baud
+  WiFi:        NO
+  Bluetooth:   NO
+  Ethernet:    NO
+  Power:       5.0V operating, 0uA sleep, 20mA active
+  Realtime:    YES — deterministic timing
+  Linux:       NO
+  ML:          NO
+  Storage FS:  NO — no filesystem
+  NOTES:       ADC2 has no restrictions. SPI max 8MHz. No deep sleep — 0.36mA Power-down mode. PWM on pins 3/5/6/9/10/11 only. 10-bit ADC = 1024 values. GPIO max 40mA per pin but 200mA total board limit.
+
+DEVICE: arduino_nano  (Nano v3)
+  CPU:         1x AVR ATmega328P @ 16 MHz, 8-bit
+  RAM:         2 KB   Flash: 32 KB   EEPROM: 1024 B
+  GPIO:        14 pins, max 40mA/pin, 200mA total
+  ADC:         8ch × 10-bit @ 9.6kSPS, max 5.0V
+  DAC:         0ch × 0-bit
+  PWM:         6ch, max 62500Hz, 8-bit
+  I2C:         1 interface(s), max 400kHz
+  SPI:         1 interface(s), max 8MHz
+  UART:        1 interface(s), max 2000000 baud
+  WiFi:        NO
+  Bluetooth:   NO
+  Ethernet:    NO
+  Power:       5.0V operating, 0uA sleep, 20mA active
+  Realtime:    YES — deterministic timing
+  Linux:       NO
+  ML:          NO
+  Storage FS:  NO — no filesystem
+  NOTES:       Nano has 8 analog pins vs Uno's 6. Pins A6/A7 analog-only. Form factor: 45x18mm. Same ATmega328P as Uno.
+
+DEVICE: arduino_mega  (Mega 2560)
+  CPU:         1x AVR ATmega2560 @ 16 MHz, 8-bit
+  RAM:         8 KB   Flash: 256 KB   EEPROM: 4096 B
+  GPIO:        54 pins, max 40mA/pin, 200mA total
+  ADC:         16ch × 10-bit @ 9.6kSPS, max 5.0V
+  DAC:         0ch × 0-bit
+  PWM:         15ch, max 62500Hz, 8-bit
+  I2C:         4 interface(s), max 400kHz
+  SPI:         1 interface(s), max 8MHz
+  UART:        4 interface(s), max 2000000 baud
+  WiFi:        NO
+  Bluetooth:   NO
+  Ethernet:    NO
+  Power:       5.0V operating, 0uA sleep, 20mA active
+  Realtime:    YES — deterministic timing
+  Linux:       NO
+  ML:          NO
+  Storage FS:  NO — no filesystem
+  NOTES:       54 digital I/O pins. 15 PWM outputs. 16 analog inputs. 4 hardware UARTs. 256KB flash — 8x more than Uno. 8KB SRAM — 4x more.
+
+DEVICE: arduino_nano_every  (Nano Every)
+  CPU:         1x AVR ATmega4809 @ 20 MHz, 8-bit
+  RAM:         6 KB   Flash: 48 KB   EEPROM: 256 B
+  GPIO:        20 pins, max 40mA/pin, 200mA total
+  ADC:         8ch × 10-bit @ 115.0kSPS, max 5.0V
+  DAC:         0ch × 0-bit
+  PWM:         5ch, max 20000Hz, 10-bit
+  I2C:         1 interface(s), max 400kHz
+  SPI:         1 interface(s), max 8MHz
+  UART:        1 interface(s), max 3000000 baud
+  WiFi:        NO
+  Bluetooth:   NO
+  Ethernet:    NO
+  Power:       5.0V operating, 0uA sleep, 20mA active
+  Realtime:    YES — deterministic timing
+  Linux:       NO
+  ML:          NO
+  Storage FS:  NO — no filesystem
+  NOTES:       20MHz — faster than Uno. 6KB SRAM vs Uno's 2KB. 5 PWM pins. 8 analog inputs. Upgraded ATmega4809.
+
+DEVICE: arduino_due  (Due)
+  CPU:         1x ARM Cortex-M3 @ 84 MHz, 32-bit
+  RAM:         96 KB   Flash: 512 KB   EEPROM: 0 B
+  GPIO:        54 pins, max 130mA/pin, 800mA total
+  ADC:         12ch × 12-bit @ 1000.0kSPS, max 3.3V
+  DAC:         2ch × 12-bit
+  PWM:         12ch, max 1000000Hz, 12-bit
+  I2C:         2 interface(s), max 400kHz
+  SPI:         4 interface(s), max 42MHz
+  UART:        4 interface(s), max 3000000 baud
+  WiFi:        NO
+  Bluetooth:   NO
+  Ethernet:    NO
+  Power:       3.3V operating, 0uA sleep, 50mA active
+  Realtime:    YES — deterministic timing
+  Linux:       NO
+  ML:          NO
+  Storage FS:  NO — no filesystem
+  NOTES:       ARM 32-bit — much faster than AVR. 3.3V logic — NOT 5V tolerant. 2x 12-bit DAC. 12-bit ADC. 96KB SRAM. No EEPROM (emulated via flash).
+
+DEVICE: esp32  (Classic dual-core)
+  CPU:         2x Xtensa LX6 @ 240 MHz, 32-bit
+  RAM:         520 KB   Flash: 4096 KB   EEPROM: 0 B
+  GPIO:        34 pins, max 40mA/pin, 1200mA total
+  ADC:         18ch × 12-bit @ 2000.0kSPS, max 3.3V
+  DAC:         2ch × 8-bit
+  PWM:         16ch, max 40000000Hz, 16-bit
+  I2C:         2 interface(s), max 400kHz
+  SPI:         4 interface(s), max 80MHz
+  UART:        3 interface(s), max 5000000 baud
+  WiFi:        YES (802.11 b/g/n, 150Mbps)
+  Bluetooth:   YES (BLE 4.2, Classic=True)
+  Ethernet:    NO
+  Power:       3.3V operating, 10uA sleep, 240mA active
+  Realtime:    YES — deterministic timing
+  Linux:       NO
+  ML:          YES
+  Storage FS:  NO — no filesystem
+  NOTES:       ADC2 cannot be used while WiFi active. 12-bit SAR ADC. 520KB SRAM + 448KB ROM. Deep sleep 10uA with ULP running. CoreMark: 2 cores at 240MHz = 1079.96. Touch sensors on 10 GPIO. 2x 8-bit DAC on GPIO25/26.
+
+DEVICE: esp32_s3  (S3 dual-core AI)
+  CPU:         2x Xtensa LX7 @ 240 MHz, 32-bit
+  RAM:         512 KB   Flash: 8192 KB   EEPROM: 0 B
+  GPIO:        45 pins, max 40mA/pin, 1200mA total
+  ADC:         20ch × 12-bit @ 2000.0kSPS, max 3.3V
+  DAC:         0ch × 0-bit
+  PWM:         8ch, max 40000000Hz, 14-bit
+  I2C:         2 interface(s), max 400kHz
+  SPI:         4 interface(s), max 80MHz
+  UART:        3 interface(s), max 5000000 baud
+  WiFi:        YES (802.11 b/g/n, 150Mbps)
+  Bluetooth:   YES (BLE 5.0, Classic=False)
+  Ethernet:    NO
+  Power:       3.3V operating, 7uA sleep, 300mA active
+  Realtime:    YES — deterministic timing
+  Linux:       NO
+  ML:          YES
+  Storage FS:  NO — no filesystem
+  NOTES:       AI vector extensions for ML. 512KB SRAM + 384KB ROM. USB OTG full-speed. 45 GPIO pins. No BT Classic — BLE only. Best ESP32 for TinyML.
+
+DEVICE: esp32_c3  (C3 RISC-V)
+  CPU:         1x RISC-V RV32IMC @ 160 MHz, 32-bit
+  RAM:         400 KB   Flash: 4096 KB   EEPROM: 0 B
+  GPIO:        22 pins, max 40mA/pin, 800mA total
+  ADC:         6ch × 12-bit @ 2000.0kSPS, max 3.3V
+  DAC:         0ch × 0-bit
+  PWM:         6ch, max 80000000Hz, 14-bit
+  I2C:         1 interface(s), max 400kHz
+  SPI:         3 interface(s), max 80MHz
+  UART:        2 interface(s), max 5000000 baud
+  WiFi:        YES (802.11 b/g/n, 150Mbps)
+  Bluetooth:   YES (BLE 5.0, Classic=False)
+  Ethernet:    NO
+  Power:       3.3V operating, 5uA sleep, 70mA active
+  Realtime:    YES — deterministic timing
+  Linux:       NO
+  ML:          NO
+  Storage FS:  NO — no filesystem
+  NOTES:       RISC-V core. 400KB SRAM. Budget IoT choice. USB Serial/JTAG. Secure boot. No touch sensors. No DAC.
+
+DEVICE: esp8266  (ESP-12E/F)
+  CPU:         1x Xtensa LX106 @ 160 MHz, 32-bit
+  RAM:         80 KB   Flash: 4096 KB   EEPROM: 0 B
+  GPIO:        17 pins, max 12mA/pin, 500mA total
+  ADC:         1ch × 10-bit @ 100.0kSPS, max 3.3V
+  DAC:         0ch × 0-bit
+  PWM:         1ch, max 1000Hz, 10-bit
+  I2C:         1 interface(s), max 400kHz
+  SPI:         1 interface(s), max 80MHz
+  UART:        2 interface(s), max 4608000 baud
+  WiFi:        YES (802.11 b/g/n, 72Mbps)
+  Bluetooth:   NO
+  Ethernet:    NO
+  Power:       3.3V operating, 20uA sleep, 80mA active
+  Realtime:    NO — OS jitter present
+  Linux:       NO
+  ML:          NO
+  Storage FS:  NO — no filesystem
+  NOTES:       Predecessor to ESP32. Only 1 ADC (A0). Very limited GPIO. No BT. No true deep sleep wake on GPIO. Legacy — use ESP32 for new designs.
+
+DEVICE: rpi_4b  (4 Model B)
+  CPU:         4x ARM Cortex-A72 @ 1800 MHz, 64-bit
+  RAM:         8388608 KB   Flash: 0 KB   EEPROM: 0 B
+  GPIO:        28 pins, max 16mA/pin, 50mA total
+  ADC:         0ch × 0-bit @ 0.0kSPS, max 3.3V
+  DAC:         0ch × 0-bit
+  PWM:         4ch, max 50000000Hz, 0-bit
+  I2C:         1 interface(s), max 400kHz
+  SPI:         6 interface(s), max 125MHz
+  UART:        5 interface(s), max 115200 baud
+  WiFi:        YES (802.11 a/b/g/n/ac, 300Mbps)
+  Bluetooth:   YES (BLE 5.0, Classic=False)
+  Ethernet:    YES (1000Mbps)
+  Power:       5.0V operating, 0uA sleep, 3000mA active
+  Realtime:    NO — OS jitter present
+  Linux:       YES — full OS
+  ML:          YES
+  Storage FS:  YES — files/SQLite work
+  NOTES:       No ADC — needs external ADC HAT. 4GB/8GB RAM options. GPIO max 16mA per pin — strict limit. NOT realtime — OS scheduling jitter. Gigabit Ethernet. USB 3.0. LPDDR4 RAM. Pi4 = 1.5GHz but can overclock to 1.8GHz.
+
+DEVICE: rpi_5  (5)
+  CPU:         4x ARM Cortex-A76 @ 2400 MHz, 64-bit
+  RAM:         16777216 KB   Flash: 0 KB   EEPROM: 0 B
+  GPIO:        28 pins, max 16mA/pin, 50mA total
+  ADC:         0ch × 0-bit @ 0.0kSPS, max 3.3V
+  DAC:         0ch × 0-bit
+  PWM:         4ch, max 50000000Hz, 0-bit
+  I2C:         1 interface(s), max 400kHz
+  SPI:         6 interface(s), max 125MHz
+  UART:        5 interface(s), max 115200 baud
+  WiFi:        YES (802.11 a/b/g/n/ac/ax, 300Mbps)
+  Bluetooth:   YES (BLE 5.1, Classic=False)
+  Ethernet:    YES (1000Mbps)
+  Power:       5.0V operating, 0uA sleep, 5000mA active
+  Realtime:    NO — OS jitter present
+  Linux:       YES — full OS
+  ML:          YES
+  Storage FS:  YES — files/SQLite work
+  NOTES:       Up to 16GB LPDDR4X-4267. PCIe x1 slot. 2.4GHz Cortex-A76. VideoCore VII GPU. WiFi 6 (802.11ax). BT 5.1. RP1 south bridge chip. Significant Pi4 upgrade. Still no onboard ADC.
+
+DEVICE: rpi_pico  (Pico (RP2040))
+  CPU:         2x ARM Cortex-M0+ @ 133 MHz, 32-bit
+  RAM:         264 KB   Flash: 2048 KB   EEPROM: 0 B
+  GPIO:        26 pins, max 12mA/pin, 300mA total
+  ADC:         3ch × 12-bit @ 500.0kSPS, max 3.3V
+  DAC:         0ch × 0-bit
+  PWM:         16ch, max 62500000Hz, 16-bit
+  I2C:         2 interface(s), max 400kHz
+  SPI:         2 interface(s), max 62MHz
+  UART:        2 interface(s), max 921600 baud
+  WiFi:        NO
+  Bluetooth:   NO
+  Ethernet:    NO
+  Power:       3.3V operating, 0uA sleep, 25mA active
+  Realtime:    YES — deterministic timing
+  Linux:       NO
+  ML:          NO
+  Storage FS:  NO — no filesystem
+  NOTES:       Dual-core M0+. PIO state machines — unique programmable IO. 264KB SRAM. No ADC on all pins — only 3 ADC inputs. No WiFi/BT on Pico (Pico W adds CYW43439). Very cost-effective MCU. Great for timing-critical tasks.
+
+DEVICE: rpi_pico_w  (Pico W (RP2040 + WiFi))
+  CPU:         2x ARM Cortex-M0+ @ 133 MHz, 32-bit
+  RAM:         264 KB   Flash: 2048 KB   EEPROM: 0 B
+  GPIO:        26 pins, max 12mA/pin, 300mA total
+  ADC:         3ch × 12-bit @ 500.0kSPS, max 3.3V
+  DAC:         0ch × 0-bit
+  PWM:         16ch, max 62500000Hz, 16-bit
+  I2C:         2 interface(s), max 400kHz
+  SPI:         2 interface(s), max 62MHz
+  UART:        2 interface(s), max 921600 baud
+  WiFi:        YES (802.11 b/g/n, 65Mbps)
+  Bluetooth:   YES (BLE 4.2, Classic=False)
+  Ethernet:    NO
+  Power:       3.3V operating, 0uA sleep, 40mA active
+  Realtime:    YES — deterministic timing
+  Linux:       NO
+  ML:          NO
+  Storage FS:  NO — no filesystem
+  NOTES:       Pico + CYW43439 WiFi/BT chip. WiFi on same antenna share as BT. CYW43439 chip. 65Mbps WiFi. BLE 4.2. OTA via WiFi. GPIO count same as Pico.
+
+DEVICE: linux_pc_x86  (x86-64 Desktop)
+  CPU:         4x x86-64 @ 4000 MHz, 64-bit
+  RAM:         16777216 KB   Flash: 0 KB   EEPROM: 0 B
+  GPIO:        0 pins, max 0mA/pin, 0mA total
+  ADC:         0ch × 0-bit @ 0.0kSPS, max 0.0V
+  DAC:         0ch × 0-bit
+  PWM:         0ch, max 0Hz, 0-bit
+  I2C:         0 interface(s), max 0kHz
+  SPI:         0 interface(s), max 0MHz
+  UART:        0 interface(s), max 0 baud
+  WiFi:        YES (802.11 a/b/g/n/ac/ax, 1000Mbps)
+  Bluetooth:   YES (BLE 5.2, Classic=False)
+  Ethernet:    YES (1000Mbps)
+  Power:       0.0V operating, 0uA sleep, 65000mA active
+  Realtime:    NO — OS jitter present
+  Linux:       YES — full OS
+  ML:          YES
+  Storage FS:  YES — files/SQLite work
+  NOTES:       Typical mid-range desktop/laptop. No native GPIO — use USB-GPIO adapter (CH341/FT232H) for limited GPIO. High compute. Large storage. Not power-constrained. Best for ML inference and data processing.
+
+DEVICE: linux_pc_arm  (ARM64 SBC (generic))
+  CPU:         4x ARM Cortex-A53 @ 1500 MHz, 64-bit
+  RAM:         4194304 KB   Flash: 0 KB   EEPROM: 0 B
+  GPIO:        40 pins, max 16mA/pin, 200mA total
+  ADC:         0ch × 0-bit @ 0.0kSPS, max 3.3V
+  DAC:         0ch × 0-bit
+  PWM:         4ch, max 50000000Hz, 0-bit
+  I2C:         1 interface(s), max 400kHz
+  SPI:         2 interface(s), max 50MHz
+  UART:        4 interface(s), max 115200 baud
+  WiFi:        YES (802.11 b/g/n, 150Mbps)
+  Bluetooth:   YES (BLE 5.0, Classic=False)
+  Ethernet:    YES (100Mbps)
+  Power:       5.0V operating, 0uA sleep, 1500mA active
+  Realtime:    NO — OS jitter present
+  Linux:       YES — full OS
+  ML:          YES
+  Storage FS:  YES — files/SQLite work
+  NOTES:       Representative of Orange Pi / Rock Pi / NanoPi class boards. Specs vary widely — treat as minimum reference.
+
+SECTION 2: CAPABILITY TAG DEFINITIONS AND LIMITS
+----------------------------------------------------------------------
+These tags are used in task needs[] and device capability profiles.
+
+CAPABILITY: analog_in  (Analog input (ADC))
+  Definition:    Reading analog voltage from a physical pin via ADC
+  Supported by:  esp32,esp32_s3,esp32_c3,arduino_uno,arduino_nano,arduino_mega,arduino_nano_every,arduino_due,rpi_pico,rpi_pico_w
+  NOT supported: rpi_4b,rpi_5,linux_pc_x86,linux_pc_arm,esp8266
+  Hard limit:    18.0 channels (max_adc_channels)
+  Typical:       6 channels
+  Routing:       weight=0.9, latency=realtime, power_cost=low
+  Task types:    sensor
+  Disqualify if exceeded: True
+  NOTES:         Pi has NO ADC. ESP8266 has only 1 ADC channel. ADC2 on ESP32 cannot be used while WiFi is active — routing engine must check wifi task co-assignment.
+
+CAPABILITY: analog_out  (Analog output (DAC))
+  Definition:    Outputting a true analog voltage via DAC (not PWM)
+  Supported by:  esp32,arduino_due
+  NOT supported: esp32_s3,esp32_c3,esp8266,arduino_uno,arduino_nano,arduino_mega,arduino_nano_every,rpi_4b,rpi_5,rpi_pico,rpi_pico_w,linux_pc_x86,linux_pc_arm
+  Hard limit:    2.0 channels (max_dac_channels)
+  Typical:       1 channels
+  Routing:       weight=0.8, latency=realtime, power_cost=low
+  Task types:    actuator
+  Disqualify if exceeded: True
+  NOTES:         ESP32 has 2x 8-bit DAC on GPIO25/26. Arduino Due has 2x 12-bit DAC. ESP32-S3 removed DAC. Pi and most MCUs have no true DAC — only PWM which requires filtering for true analog.
+
+CAPABILITY: pwm  (PWM output)
+  Definition:    Pulse-width modulation for motor/servo/LED/dimmer control
+  Supported by:  esp32,esp32_s3,esp32_c3,arduino_uno,arduino_nano,arduino_mega,arduino_nano_every,arduino_due,rpi_pico,rpi_pico_w,rpi_4b,rpi_5
+  NOT supported: esp8266,linux_pc_x86
+  Hard limit:    16.0 channels (max_pwm_channels)
+  Typical:       6 channels
+  Routing:       weight=0.85, latency=realtime, power_cost=low
+  Task types:    actuator
+  Disqualify if exceeded: True
+  NOTES:         Arduino Uno: 6 PWM pins (3/5/6/9/10/11) 8-bit only. ESP32: 16 LEDC channels but 8 distinct frequencies. Pi: hardware PWM only on GPIO12/13/18/19 — software PWM all pins but with timing jitter. Rpi Pico: 16 channels. Arduino Due: 12-bit PWM.
+
+CAPABILITY: gpio  (Digital GPIO)
+  Definition:    Reading or writing a digital pin HIGH/LOW
+  Supported by:  esp32,esp32_s3,esp32_c3,esp8266,arduino_uno,arduino_nano,arduino_mega,arduino_nano_every,arduino_due,rpi_pico,rpi_pico_w,rpi_4b,rpi_5
+  NOT supported: linux_pc_x86
+  Hard limit:    54.0 pins (max_gpio_pins)
+  Typical:       14 pins
+  Routing:       weight=0.8, latency=realtime, power_cost=low
+  Task types:    sensor,actuator
+  Disqualify if exceeded: True
+  NOTES:         Arduino Mega has most GPIO (54). Pi GPIO max 16mA per pin — strict limit. Arduino 40mA per pin but 200mA total board limit. ESP32 40mA per pin 1200mA total. Pi NOT suitable for high-current loads.
+
+CAPABILITY: realtime  (Real-time timing)
+  Definition:    Microsecond-accurate timing — interrupts / delay() / pulse generation
+  Supported by:  arduino_uno,arduino_nano,arduino_mega,arduino_nano_every,arduino_due,rpi_pico,rpi_pico_w,esp32,esp32_s3,esp32_c3
+  NOT supported: rpi_4b,rpi_5,linux_pc_x86,linux_pc_arm
+  Hard limit:    1.0 microseconds (min_timing_resolution_us)
+  Typical:       100 microseconds
+  Routing:       weight=0.95, latency=realtime, power_cost=low
+  Task types:    sensor,actuator
+  Disqualify if exceeded: True
+  NOTES:         Pi and Linux CANNOT do realtime — Linux kernel scheduler introduces jitter of 100us-10ms. PREEMPT_RT kernel reduces but does not eliminate jitter. Arduino deterministic to 1us. ESP32 FreeRTOS tasks near-realtime but WiFi interrupts add jitter. Rule: any task calling delay() or requiring <1ms timing must go to Arduino or Pico.
+
+CAPABILITY: wifi  (WiFi connectivity)
+  Definition:    Sending or receiving data over WiFi network
+  Supported by:  esp32,esp32_s3,esp32_c3,esp8266,rpi_4b,rpi_5,rpi_pico_w,linux_pc_x86,linux_pc_arm
+  NOT supported: arduino_uno,arduino_nano,arduino_mega,arduino_nano_every,arduino_due,rpi_pico
+  Hard limit:    300.0 Mbps (max_wifi_throughput_mbps)
+  Typical:       10 Mbps
+  Routing:       weight=0.7, latency=fast, power_cost=high
+  Task types:    network
+  Disqualify if exceeded: True
+  NOTES:         Arduino boards have NO WiFi — needs external shield. ESP32: 802.11 b/g/n 150Mbps theoretical. Pi4: 802.11ac 300Mbps. ESP32 ADC2 disabled while WiFi active — critical conflict. ESP8266: 802.11 b/g/n 72Mbps.
+
+CAPABILITY: ble  (Bluetooth Low Energy)
+  Definition:    BLE advertising scanning or GATT connection
+  Supported by:  esp32,esp32_s3,esp32_c3,rpi_4b,rpi_5,rpi_pico_w,linux_pc_x86,linux_pc_arm
+  NOT supported: arduino_uno,arduino_nano,arduino_mega,arduino_nano_every,arduino_due,rpi_pico,esp8266
+  Hard limit:    7.0 simultaneous connections (max_ble_connections)
+  Typical:       1 simultaneous connections
+  Routing:       weight=0.65, latency=fast, power_cost=high
+  Task types:    network
+  Disqualify if exceeded: True
+  NOTES:         ESP32: BLE 4.2. ESP32-S3: BLE 5.0. Rpi Pico: no BLE on base Pico — Pico W has BLE 4.2 via CYW43439. Pi4: BLE 5.0. Arduino: no BLE without external module. BLE and WiFi on ESP32 share antenna — simultaneous use reduces throughput.
+
+CAPABILITY: bt_classic  (Bluetooth Classic)
+  Definition:    Classic Bluetooth BR/EDR for audio or legacy protocols
+  Supported by:  esp32,rpi_4b,rpi_5,linux_pc_x86,linux_pc_arm
+  NOT supported: esp32_s3,esp32_c3,esp8266,arduino_uno,arduino_nano,arduino_mega,arduino_nano_every,arduino_due,rpi_pico,rpi_pico_w
+  Hard limit:    3.0 Mbps (max_bt_throughput_mbps)
+  Typical:       1 Mbps
+  Routing:       weight=0.5, latency=fast, power_cost=high
+  Task types:    network
+  Disqualify if exceeded: True
+  NOTES:         ESP32-S3 and C3 removed BT Classic — BLE only. Original ESP32 has full dual-mode. Pi4/5 have BT 5.0 with Classic. Arduino needs external HC-05/HC-06 module.
+
+CAPABILITY: i2c  (I2C bus master/slave)
+  Definition:    I2C communication for sensors displays and peripherals
+  Supported by:  esp32,esp32_s3,esp32_c3,esp8266,arduino_uno,arduino_nano,arduino_mega,arduino_nano_every,arduino_due,rpi_pico,rpi_pico_w,rpi_4b,rpi_5,linux_pc_x86,linux_pc_arm
+  NOT supported: nan
+  Hard limit:    400.0 kHz (max_i2c_speed_khz)
+  Typical:       100 kHz
+  Routing:       weight=0.7, latency=fast, power_cost=low
+  Task types:    sensor,storage
+  Disqualify if exceeded: False
+  NOTES:         Standard I2C: 100kHz. Fast mode: 400kHz. Fast-plus: 1MHz (not all devices). I2C max 128 devices theoretical — practical limit ~8-16. Pull-up resistors required. I2C distance limit ~1m at 400kHz. Linux has i2c-tools and smbus2 library. All boards support I2C.
+
+CAPABILITY: spi  (SPI bus)
+  Definition:    SPI communication for high-speed peripherals displays and memory
+  Supported by:  esp32,esp32_s3,esp32_c3,arduino_uno,arduino_nano,arduino_mega,arduino_nano_every,arduino_due,rpi_pico,rpi_pico_w,rpi_4b,rpi_5,linux_pc_x86,linux_pc_arm
+  NOT supported: esp8266
+  Hard limit:    80.0 MHz (max_spi_speed_mhz)
+  Typical:       8 MHz
+  Routing:       weight=0.6, latency=fast, power_cost=low
+  Task types:    sensor,storage
+  Disqualify if exceeded: False
+  NOTES:         ESP32 SPI max 80MHz on default pins — 40MHz on remapped GPIO matrix pins. Arduino Uno SPI max 8MHz (half system clock). Pi SPI max 125MHz theoretical. Multiple devices per bus using CS pins. SPI is faster than I2C but needs more wires.
+
+CAPABILITY: uart_serial  (UART serial)
+  Definition:    Hardware serial communication for device-to-device links
+  Supported by:  esp32,esp32_s3,esp32_c3,esp8266,arduino_uno,arduino_nano,arduino_mega,arduino_nano_every,arduino_due,rpi_pico,rpi_pico_w,rpi_4b,rpi_5,linux_pc_x86,linux_pc_arm
+  NOT supported: nan
+  Hard limit:    5000000.0 baud (max_baud_rate)
+  Typical:       115200 baud
+  Routing:       weight=0.6, latency=fast, power_cost=low
+  Task types:    network
+  Disqualify if exceeded: False
+  NOTES:         Arduino Uno: 1 UART 2Mbps max. Arduino Mega: 4 UARTs. ESP32: 3 UARTs 5Mbps max. Pi: 5 UART channels. USB-Serial bridge (CH340/FT232) typically limits to 2Mbps. RS-232 common at 115200 baud. MeshForge uses USB Serial for Arduino-to-Pi link.
+
+CAPABILITY: ml_inference  (ML inference)
+  Definition:    Running machine learning model inference (numpy/sklearn/TFLite)
+  Supported by:  rpi_4b,rpi_5,linux_pc_x86,linux_pc_arm,esp32_s3
+  NOT supported: arduino_uno,arduino_nano,arduino_mega,arduino_nano_every,arduino_due,rpi_pico,rpi_pico_w,esp32,esp32_c3,esp8266
+  Hard limit:    65536.0 KB (max_model_size_kb)
+  Typical:       1024 KB
+  Routing:       weight=0.95, latency=background, power_cost=high
+  Task types:    compute
+  Disqualify if exceeded: True
+  NOTES:         Pi and Linux: full TensorFlow/PyTorch/sklearn. ESP32-S3: TFLite Micro up to ~1MB model. Original ESP32: TFLite Micro micro models only (<100KB). Arduino: no floating point — cannot run standard ML. Rule: tasks using numpy/sklearn/torch/cv2 must go to Pi or Linux. TinyML (EloquentML/TFLite-Micro) can go to ESP32-S3.
+
+CAPABILITY: storage  (File system storage)
+  Definition:    Reading writing files databases CSV SQLite
+  Supported by:  rpi_4b,rpi_5,linux_pc_x86,linux_pc_arm
+  NOT supported: arduino_uno,arduino_nano,arduino_mega,arduino_nano_every,rpi_pico,rpi_pico_w,esp8266
+  Hard limit:    2048.0 GB (max_storage_gb)
+  Typical:       16 GB
+  Routing:       weight=0.8, latency=background, power_cost=medium
+  Task types:    storage
+  Disqualify if exceeded: True
+  NOTES:         Arduino has EEPROM (1KB Uno) and flash but NO filesystem. ESP32 has SPIFFS/LittleFS on flash (~3MB usable) — suitable for config files not databases. Pi: full filesystem (ext4) on SD card or SSD — SQLite works. Linux PC: full NVMe/SSD storage. Rule: sqlite3/open()/pandas.to_csv → must go to Pi or Linux.
+
+CAPABILITY: network_http  (HTTP/REST networking)
+  Definition:    Making HTTP requests or serving a REST API
+  Supported by:  rpi_4b,rpi_5,linux_pc_x86,linux_pc_arm,esp32,esp32_s3,esp32_c3
+  NOT supported: arduino_uno,arduino_nano,arduino_mega,arduino_nano_every,arduino_due,rpi_pico,esp8266
+  Hard limit:    65535.0 connections (max_concurrent_connections)
+  Typical:       4 connections
+  Routing:       weight=0.7, latency=fast, power_cost=high
+  Task types:    network
+  Disqualify if exceeded: True
+  NOTES:         Arduino: no TCP stack natively. ESP32: WiFi stack supports HTTP client — ESP-IDF or Arduino HTTPClient library. 4 concurrent connections practical limit on ESP32. Pi/Linux: full networking stack — Flask/FastAPI/Django all work. ESP8266: HTTP client only — not HTTP server reliably.
+
+CAPABILITY: mqtt  (MQTT publish/subscribe)
+  Definition:    MQTT protocol for IoT messaging
+  Supported by:  rpi_4b,rpi_5,linux_pc_x86,linux_pc_arm,esp32,esp32_s3,esp32_c3,esp8266,rpi_pico_w
+  NOT supported: arduino_uno,arduino_nano,arduino_mega,arduino_nano_every,arduino_due,rpi_pico
+  Hard limit:    2.0 QoS level (max_mqtt_qos)
+  Typical:       1 QoS level
+  Routing:       weight=0.75, latency=fast, power_cost=high
+  Task types:    network
+  Disqualify if exceeded: True
+  NOTES:         Arduino: no WiFi — cannot do MQTT without shield. ESP32: PubSubClient or ESP-MQTT library — max message size 256 bytes default (configurable). Pi/Linux: paho-mqtt — full MQTT 5.0 support. Typical MQTT RTT over WiFi: 10-50ms. QoS 0: fire-and-forget. QoS 1: at-least-once. QoS 2: exactly-once.
+
+CAPABILITY: deep_sleep  (Deep sleep / low power)
+  Definition:    Device can sleep and wake to conserve battery power
+  Supported by:  esp32,esp32_s3,esp32_c3,esp8266,arduino_uno,arduino_nano,arduino_mega,arduino_nano_every,rpi_pico,rpi_pico_w
+  NOT supported: rpi_4b,rpi_5,linux_pc_x86,linux_pc_arm
+  Hard limit:    0.01 uA (min_sleep_current_ua)
+  Typical:       10 uA
+  Routing:       weight=0.5, latency=background, power_cost=low
+  Task types:    sensor
+  Disqualify if exceeded: False
+  NOTES:         ESP32 deep sleep: 10uA with RTC running. Hibernate: 5uA. Arduino power-down: 0.36mA (360uA). Pico deep sleep: ~1.3mA (worse than ESP32). Pi has no true deep sleep — minimum ~100mA. Rule: battery-powered sensor nodes → ESP32 is best choice. Sleep cycle must be factored into task scheduling — device unavailable during sleep.
+
+CAPABILITY: touch_sensor  (Capacitive touch sensing)
+  Definition:    Detecting touch via capacitive GPIO pins
+  Supported by:  esp32,esp32_s3
+  NOT supported: arduino_uno,arduino_nano,arduino_mega,arduino_nano_every,arduino_due,rpi_pico,rpi_pico_w,rpi_4b,rpi_5,linux_pc_x86,linux_pc_arm,esp32_c3,esp8266
+  Hard limit:    10.0 channels (max_touch_channels)
+  Typical:       4 channels
+  Routing:       weight=0.3, latency=realtime, power_cost=low
+  Task types:    sensor
+  Disqualify if exceeded: False
+  NOTES:         ESP32 original: 10 capacitive touch GPIO. ESP32-S3: 14 touch sensors. ESP32-C3: no touch sensors. No other board has native touch. Can be emulated with external chip (AT42QT/MPR121) via I2C on any board.
+
+CAPABILITY: can_bus  (CAN bus)
+  Definition:    Controller Area Network for automotive/industrial communication
+  Supported by:  arduino_due,linux_pc_x86,linux_pc_arm
+  NOT supported: esp32,esp32_s3,esp32_c3,esp8266,arduino_uno,arduino_nano,arduino_mega,arduino_nano_every,rpi_pico,rpi_pico_w,rpi_4b,rpi_5
+  Hard limit:    1000.0 kbps (max_can_speed_kbps)
+  Typical:       500 kbps
+  Routing:       weight=0.4, latency=realtime, power_cost=low
+  Task types:    network
+  Disqualify if exceeded: False
+  NOTES:         Arduino Due: built-in CAN controller (MCP2551 transceiver needed). Linux: SocketCAN driver — needs CAN hat (MCP2515 SPI). ESP32: TWAI controller (single CAN) via GPIO — not well-known feature. Most Arduinos need external MCP2515 SPI CAN controller.
+
+CAPABILITY: ota_update  (OTA update)
+  Definition:    Device can be updated over-the-air without physical access
+  Supported by:  esp32,esp32_s3,esp32_c3,rpi_4b,rpi_5,rpi_pico_w,linux_pc_x86,linux_pc_arm
+  NOT supported: arduino_uno,arduino_nano,arduino_mega,arduino_nano_every,arduino_due,rpi_pico,esp8266
+  Hard limit:    512.0 KB (min_ota_flash_kb)
+  Typical:       4096 KB
+  Routing:       weight=0.4, latency=background, power_cost=medium
+  Task types:    compute
+  Disqualify if exceeded: False
+  NOTES:         ESP32: built-in OTA via WiFi using esp_ota_ops or ESPHome. Pi/Linux: SSH + apt/pip. Pico W: OTA via picotool or custom bootloader. Arduino: no native OTA — needs ArduinoOTA library and WiFi shield. ESP8266: OTA supported but fragile. MeshForge uses esphome upload for ESP32 OTA.
+
+CAPABILITY: hardware_rng  (Hardware RNG)
+  Definition:    True hardware random number generator
+  Supported by:  esp32,esp32_s3,esp32_c3,rpi_4b,rpi_5,linux_pc_x86,linux_pc_arm,rpi_pico,rpi_pico_w
+  NOT supported: arduino_uno,arduino_nano,arduino_mega,arduino_nano_every,arduino_due,esp8266
+  Hard limit:    32.0 bits (rng_bits_per_read)
+  Typical:       32 bits
+  Routing:       weight=0.2, latency=background, power_cost=low
+  Task types:    compute
+  Disqualify if exceeded: False
+  NOTES:         ESP32: hardware RNG using thermal noise. Pi: /dev/random hardware-backed. Arduino: no hardware RNG — must seed with analogRead noise. Matters for cryptographic tasks or unique ID generation.
+
+CAPABILITY: crypto_hw  (Hardware cryptography)
+  Definition:    Hardware-accelerated AES/SHA/RSA acceleration
+  Supported by:  esp32,esp32_s3,esp32_c3,rpi_5,linux_pc_x86,linux_pc_arm
+  NOT supported: arduino_uno,arduino_nano,arduino_mega,arduino_nano_every,arduino_due,rpi_pico,rpi_pico_w,rpi_4b,esp8266
+  Hard limit:    60.0 Mbps (max_aes_throughput_mbps)
+  Typical:       10 Mbps
+  Routing:       weight=0.3, latency=background, power_cost=medium
+  Task types:    compute
+  Disqualify if exceeded: False
+  NOTES:         ESP32: hardware AES-128/192/256 SHA-1/256/512 RSA bignum. ESP32-S3/C3: digital signature and HMAC hardware. Pi5: ARMv8 crypto extensions. Arduino: software crypto only — very slow. Matters for TLS/HTTPS tasks.
+
+SECTION 3: HARDWARE CONFLICT RULES
+----------------------------------------------------------------------
+These are HARD constraints. Violating them causes hardware damage or silent failure.
+
+[C001] 🚨 CRITICAL  Device: esp32
+  Conflict:    analog_in + wifi → HARDWARE_CONFLICT
+  Description: ESP32 ADC2 pins (GPIO0/2/4/12-15/25-27) cannot be used while WiFi is active. ADC1 (GPIO32-39) still works.
+  Mitigation:  Use ADC1 pins only (GPIO32-39) when WiFi is required. Routing engine must check: if task needs analog_in AND wifi on same ESP32, verify pin assignment uses ADC1 channels.
+
+[C002] 🚨 CRITICAL  Device: rpi_4b
+  Conflict:    analog_in + any → CAPABILITY_ABSENT
+  Description: Raspberry Pi 4 has no ADC hardware whatsoever. GPIO pins are digital only.
+  Mitigation:  Add external ADC via I2C (ADS1115 = 16-bit 4-channel) or SPI (MCP3208 = 12-bit 8-channel). Routing engine must NEVER assign analog_in tasks to Pi without external ADC noted in context.
+
+[C003] 🚨 CRITICAL  Device: rpi_5
+  Conflict:    analog_in + any → CAPABILITY_ABSENT
+  Description: Raspberry Pi 5 has no ADC hardware whatsoever. GPIO pins are digital only.
+  Mitigation:  Same as Pi4. External ADC HAT required.
+
+[C004] 🚨 CRITICAL  Device: rpi_4b
+  Conflict:    realtime + any → CAPABILITY_DEGRADED
+  Description: Linux kernel on Pi introduces scheduling jitter of 100us to 10ms. Tasks requiring microsecond timing WILL miss deadlines.
+  Mitigation:  Use PREEMPT_RT kernel to reduce jitter to <150us worst case. Even then — do NOT assign sub-millisecond timing tasks to Pi. Arduino or ESP32 required for true realtime.
+
+[C005] 🚨 CRITICAL  Device: rpi_5
+  Conflict:    realtime + any → CAPABILITY_DEGRADED
+  Description: Same as Pi4. PREEMPT_RT available but jitter still exists.
+  Mitigation:  PREEMPT_RT kernel reduces worst-case jitter. Still not suitable for <500us tasks.
+
+[C006] ⚠ WARNING  Device: esp32
+  Conflict:    ble + wifi → PERFORMANCE_DEGRADED
+  Description: ESP32 BLE and WiFi share the same 2.4GHz antenna. Running both simultaneously reduces WiFi throughput by 30-50% and increases latency.
+  Mitigation:  Avoid assigning both BLE-intensive and WiFi-intensive tasks to the same ESP32. Use ESP32-S3 which handles coexistence better. Time-multiplex BLE and WiFi operations if possible.
+
+[C007] 🚨 CRITICAL  Device: arduino_uno
+  Conflict:    wifi + any → CAPABILITY_ABSENT
+  Description: Arduino Uno has no WiFi hardware. Cannot run any network tasks.
+  Mitigation:  Add ESP8266 or ESP-01 WiFi module via UART AT commands — very limited. Better: use ESP32 for any task requiring WiFi.
+
+[C008] 🚨 CRITICAL  Device: arduino_nano
+  Conflict:    wifi + any → CAPABILITY_ABSENT
+  Description: Arduino Nano has no WiFi hardware.
+  Mitigation:  Same as Uno. Use Arduino Nano 33 IoT (has u-blox NINA-W102) if WiFi needed in Nano form factor.
+
+[C009] 🚨 CRITICAL  Device: arduino_mega
+  Conflict:    wifi + any → CAPABILITY_ABSENT
+  Description: Arduino Mega has no WiFi hardware.
+  Mitigation:  Add WiFi shield or use SPI connection to ESP8266.
+
+[C010] 🚨 CRITICAL  Device: esp8266
+  Conflict:    analog_in + wifi → HARDWARE_CONFLICT
+  Description: ESP8266 has only ONE ADC channel (A0 / GPIO_A0). Cannot read analog while maintaining stable WiFi — same ADC shared with internal voltage monitor.
+  Mitigation:  ESP8266 is legacy. For any project needing ADC + WiFi simultaneously, use ESP32 which has separate ADC1 available during WiFi.
+
+[C011] 🚨 CRITICAL  Device: arduino_due
+  Conflict:    gpio_voltage + 5v_logic → HARDWARE_CONFLICT
+  Description: Arduino Due operates at 3.3V logic. GPIO pins are NOT 5V tolerant. Connecting 5V signals WILL damage the board.
+  Mitigation:  Use level shifters between Due and any 5V devices. Most other Arduinos operate at 5V — Due is the exception. Routing engine must flag: if sensor outputs 5V, do not assign to Due.
+
+[C012] 🚨 CRITICAL  Device: rpi_4b
+  Conflict:    gpio_voltage + 5v_logic → HARDWARE_CONFLICT
+  Description: Raspberry Pi GPIO pins are 3.3V logic and NOT 5V tolerant. 5V input will permanently damage the BCM2711 chip.
+  Mitigation:  Level shifters required for any 5V sensor/actuator connection to Pi GPIO. Maximum safe input: 3.3V. Maximum safe output current: 16mA per pin.
+
+[C013] 🚨 CRITICAL  Device: rpi_5
+  Conflict:    gpio_voltage + 5v_logic → HARDWARE_CONFLICT
+  Description: Same as Pi4. RP1 chip GPIO pins are 3.3V — NOT 5V tolerant.
+  Mitigation:  Same mitigation as Pi4. Extra caution: RP1 is a separate chip — damage may be expensive.
+
+[C014] ⚠ WARNING  Device: esp32
+  Conflict:    gpio_current + high_current_load → CAPABILITY_LIMIT
+  Description: ESP32 GPIO max is 40mA per pin and 1200mA total across all pins. Driving motors or relays directly will exceed limits.
+  Mitigation:  Use transistor/MOSFET or relay module as buffer between ESP32 GPIO and high-current loads. ULN2003 darlington array for multi-channel.
+
+[C015] ⚠ WARNING  Device: arduino_uno
+  Conflict:    gpio_current + high_current_load → CAPABILITY_LIMIT
+  Description: Arduino Uno max 40mA per pin but 200mA TOTAL for all GPIO pins combined. Exceeding total destroys the ATmega328P.
+  Mitigation:  Buffer any load drawing more than 20mA per pin through transistor. Total GPIO current budget for Uno is very tight — plan accordingly.
+
+[C016] ⚠ WARNING  Device: esp32
+  Conflict:    pwm_frequency_conflict + shared_timer → HARDWARE_CONFLICT
+  Description: ESP32 has 16 PWM channels but only 8 timer groups. Channels share timers in pairs — only 8 distinct frequencies possible simultaneously.
+  Mitigation:  If more than 8 distinct PWM frequencies needed, ESP32 cannot do it. Use Arduino Mega (15 independent PWM) or add PWM expansion chip (PCA9685 via I2C adds 16 channels).
+
+[C017] ⚠ WARNING  Device: rpi_pico
+  Conflict:    analog_in + all_pins → CAPABILITY_LIMIT
+  Description: RP2040 Pico has only 3 ADC-capable pins (GP26/27/28) despite having 26 GPIO total. Also has internal ADC for VSYS voltage.
+  Mitigation:  Plan ADC pin usage carefully on Pico — only 3 external ADC inputs available. For more channels, use external ADC via SPI or I2C.
+
+[C018] ⚠ WARNING  Device: esp32
+  Conflict:    spi_speed + gpio_matrix → PERFORMANCE_DEGRADED
+  Description: ESP32 SPI max 80MHz on default pins. If SPI is remapped through GPIO matrix (non-default pins), speed drops to ~40MHz.
+  Mitigation:  Use default SPI pins (HSPI: GPIO12-15, VSPI: GPIO18-19/23/5) for maximum throughput. Remapping halves SPI speed.
+
+[C019] ⚠ WARNING  Device: arduino_uno
+  Conflict:    flash_memory + large_program → CAPABILITY_LIMIT
+  Description: Arduino Uno has only 32KB flash (2KB used by bootloader = 30KB usable) and 2KB SRAM. Large programs will not fit.
+  Mitigation:  If generated code exceeds ~28KB, must split across multiple Uno boards or use Arduino Mega (256KB flash, 8KB SRAM). Routing engine should check: estimated code size > 80% of flash capacity.
+
+[C020] ℹ INFO  Device: esp32
+  Conflict:    deep_sleep + wifi_reconnect → PERFORMANCE_DEGRADED
+  Description: ESP32 WiFi reconnection after deep sleep takes 1-3 seconds. If wake cycle is very short, reconnection overhead dominates.
+  Mitigation:  For frequent sampling (< 5 second intervals), keep WiFi always-on with modem-sleep instead of deep sleep. Deep sleep best for intervals > 30 seconds.
+
+[C021] 🚨 CRITICAL  Device: any_arduino
+  Conflict:    storage + sqlite → CAPABILITY_ABSENT
+  Description: Arduino boards have no filesystem. Cannot run SQLite, open files, or use any filesystem-based storage.
+  Mitigation:  Use EEPROM for tiny persistent values (1KB Uno, 4KB Mega). For logging, send data over Serial to Pi for storage. Routing engine must NEVER assign sqlite3 or file open() tasks to Arduino.
+
+[C022] ⚠ WARNING  Device: esp32_s3
+  Conflict:    analog_out + dac → CAPABILITY_ABSENT
+  Description: ESP32-S3 removed the DAC that was present in original ESP32. No true analog output available.
+  Mitigation:  Use PWM + RC filter for pseudo-analog output. If true DAC required, use original ESP32 or Arduino Due. External DAC via I2C (MCP4725) available for all boards.
+
+[C023] 🚨 CRITICAL  Device: rpi_pico
+  Conflict:    wifi + base_pico → CAPABILITY_ABSENT
+  Description: Base Raspberry Pi Pico (non-W) has NO WiFi or Bluetooth. Only Pico W has wireless.
+  Mitigation:  Use Pico W for any wireless task. Alternatively add SPI WiFi module (ESP8285 via SPI) to base Pico. Routing engine must distinguish pico vs pico_w.
+
+[C024] ℹ INFO  Device: any
+  Conflict:    gpio_current + 5v_power_pin → HARDWARE_CONFLICT
+  Description: The 5V pin on Arduino/Pi is the raw supply — NOT regulated GPIO. Do not confuse 5V power pins with 5V GPIO logic output.
+  Mitigation:  5V power pins can source more current (limited by USB/supply). GPIO pins have strict current limits. Never use a GPIO pin as a power source for anything drawing more than 20mA.
+
+[C025] ⚠ WARNING  Device: linux_pc_x86
+  Conflict:    gpio + no_native → CAPABILITY_ABSENT
+  Description: Standard x86 Linux PC has no GPIO pins. Cannot do sensor/actuator tasks without external USB adapter.
+  Mitigation:  Add USB-GPIO adapter: CH341 (8 GPIO via USB), FT232H (16 GPIO + SPI/I2C/UART via USB), or USB-serial Arduino bridge. Routing engine should flag: x86 Linux cannot be assigned gpio/analog_in/pwm tasks without external hardware noted.
+
+SECTION 4: ROUTING DECISION RULES
+----------------------------------------------------------------------
+RULE 1 — CAPABILITY GATE (hard):
+  If device.supported_capabilities does not contain task.needs[i] for any i,
+  the device score is 0. Task cannot be assigned to this device.
+
+RULE 2 — CONFLICT CHECK (hard):
+  Before finalising any assignment, check hardware_conflicts for the device.
+  If a CRITICAL conflict matches the task's capability combination, BLOCK assignment.
+  If a WARNING conflict matches, ALLOW but surface warning to user.
+
+RULE 3 — REALTIME TASKS:
+  Any task calling delay(), micros(), attachInterrupt(), or requiring timing < 1ms:
+  → MUST go to arduino_* or rpi_pico or rpi_pico_w or esp32 family.
+  → NEVER assign to rpi_4b, rpi_5, linux_pc_*.
+
+RULE 4 — STORAGE TASKS:
+  Any task calling open(), sqlite3, pd.to_csv(), json.dump(), db.execute():
+  → MUST go to rpi_4b, rpi_5, or linux_pc_*.
+  → NEVER assign to arduino_* (no filesystem).
+  → ESP32 SPIFFS is acceptable ONLY for small config files, NOT databases.
+
+RULE 5 — ML INFERENCE TASKS:
+  Any task importing numpy, sklearn, torch, tensorflow, cv2, or calling model.predict():
+  → MUST go to rpi_4b, rpi_5, or linux_pc_*.
+  → ESP32-S3 acceptable ONLY for TFLite Micro models < 1MB.
+  → NEVER assign to arduino_*.
+
+RULE 6 — WIFI TASKS:
+  Any task using requests, mqtt, socket, urllib, http.client:
+  → MUST go to a device with wifi=true.
+  → arduino_uno/nano/mega/due/pico (non-W): NEVER.
+
+RULE 7 — POWER BUDGET:
+  If device power=battery AND task.compute_weight > 0.5:
+  → Penalise score by 0.4.
+  → Prefer mains-powered devices for heavy compute.
+
+RULE 8 — ADC + WIFI CONFLICT ON ESP32:
+  If assigning analog_in task AND wifi task to same ESP32:
+  → Verify analog task uses ADC1 pins only (GPIO32-39).
+  → If ADC2 pins required, BLOCK and warn user.
+
+RULE 9 — VOLTAGE LOGIC CONFLICT:
+  arduino_due and rpi_* GPIO: 3.3V logic, NOT 5V tolerant.
+  arduino_uno/nano/mega: 5V logic.
+  → Flag if 5V sensor is connected to 3.3V device.
+
+RULE 10 — FLASH CAPACITY:
+  Estimated generated code size > 80% of device flash_kb:
+  → WARN user. arduino_uno (30KB usable) is tight.
+  → Recommend arduino_mega if code exceeds 28KB.

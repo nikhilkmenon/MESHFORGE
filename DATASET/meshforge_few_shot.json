@@ -1,0 +1,104 @@
+[
+  {
+    "description": "Routing: task needs analog_in \u2014 devices without ADC blocked",
+    "task": {
+      "name": "read_soil_moisture",
+      "needs": [
+        "analog_in"
+      ],
+      "compute_weight": 0.05
+    },
+    "devices": [
+      "arduino_uno",
+      "rpi_4b",
+      "esp32"
+    ],
+    "correct_assignment": "arduino_uno",
+    "blocked": {
+      "rpi_4b": "CAPABILITY_ABSENT \u2014 Pi has no ADC hardware"
+    },
+    "reasoning": "arduino_uno and esp32 both support analog_in. rpi_4b is blocked \u2014 no ADC. arduino_uno preferred because task has realtime nature and low compute weight."
+  },
+  {
+    "description": "Routing: ML task must go to Pi \u2014 Arduino blocked",
+    "task": {
+      "name": "detect_anomaly",
+      "needs": [
+        "ml_inference"
+      ],
+      "compute_weight": 0.9
+    },
+    "devices": [
+      "arduino_mega",
+      "esp32",
+      "rpi_4b"
+    ],
+    "correct_assignment": "rpi_4b",
+    "blocked": {
+      "arduino_mega": "CAPABILITY_ABSENT \u2014 Arduino cannot run numpy/sklearn",
+      "esp32": "CAPABILITY_ABSENT \u2014 original ESP32 cannot run full ML models"
+    },
+    "reasoning": "Only rpi_4b supports ml_inference. Task assigned there regardless of load."
+  },
+  {
+    "description": "Conflict: analog_in + wifi on ESP32 \u2014 ADC2 warning",
+    "task": {
+      "name": "read_and_send",
+      "needs": [
+        "analog_in",
+        "wifi"
+      ],
+      "compute_weight": 0.1
+    },
+    "devices": [
+      "esp32"
+    ],
+    "correct_assignment": "esp32",
+    "warnings": [
+      "C001: ADC2 pins unavailable during WiFi. Ensure analogRead uses GPIO32-39 (ADC1) only."
+    ],
+    "reasoning": "esp32 supports both analog_in and wifi, but conflict C001 applies. Assignment allowed with warning. Generated code will use ADC1 pins."
+  },
+  {
+    "description": "Routing: realtime actuator must not go to Pi",
+    "task": {
+      "name": "control_servo",
+      "needs": [
+        "pwm",
+        "realtime"
+      ],
+      "compute_weight": 0.05
+    },
+    "devices": [
+      "arduino_uno",
+      "rpi_4b",
+      "esp32"
+    ],
+    "correct_assignment": "arduino_uno",
+    "blocked": {
+      "rpi_4b": "CAPABILITY_DEGRADED \u2014 Linux kernel jitter prevents realtime PWM. Rule 3 applies."
+    },
+    "reasoning": "rpi_4b blocked by Rule 3. arduino_uno and esp32 both capable. arduino_uno preferred for strict realtime PWM timing determinism."
+  },
+  {
+    "description": "Routing: storage task must go to Pi \u2014 Arduino has no filesystem",
+    "task": {
+      "name": "log_to_database",
+      "needs": [
+        "storage"
+      ],
+      "compute_weight": 0.2
+    },
+    "devices": [
+      "arduino_mega",
+      "esp32",
+      "rpi_5"
+    ],
+    "correct_assignment": "rpi_5",
+    "blocked": {
+      "arduino_mega": "CAPABILITY_ABSENT \u2014 No filesystem. Rule 4 applies. Conflict C021.",
+      "esp32": "PARTIAL \u2014 ESP32 SPIFFS unsuitable for databases. Rule 4 blocks SQLite."
+    },
+    "reasoning": "Only rpi_5 has a real filesystem supporting SQLite. Task assigned there."
+  }
+]
