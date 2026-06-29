@@ -1,0 +1,67 @@
+{
+  "name": "meshforge",
+  "version": "0.1.0",
+  "description": "MeshForge — visual hardware-cluster orchestration, code generation and flashing",
+  "main": "electron/main.js",
+  "author": "Nikhil K Menon",
+  "license": "Apache-2.0",
+  "scripts": {
+    "dev": "electron .",
+    "start": "electron .",
+    "rebuild": "electron-rebuild -f -w serialport",
+    "build": "electron-builder --win"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "serialport": "^12.0.0",
+    "ssh2": "^1.16.0"
+  },
+  "devDependencies": {
+    "@electron/rebuild": "^3.7.0",
+    "electron": "^33.2.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.meshforge.app",
+    "productName": "MeshForge",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**/*",
+      "index.html"
+    ],
+    "extraResources": [
+      {
+        "from": "dist-backend/server",
+        "to": "backend",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "DATASET",
+        "to": "DATASET"
+      },
+      {
+        "from": "index.html",
+        "to": "index.html"
+      },
+      {
+        "from": "vendor/tools",
+        "to": "tools",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "artifactName": "MeshForge-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}

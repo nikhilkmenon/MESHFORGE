@@ -1,3 +1,10 @@
+# Backend (Python sidecar) runtime deps.
 fastapi
 uvicorn
-groq
+openai
+
+# Build / flashing tools are NOT backend deps — install them separately (see BUILD.md):
+#   pyinstaller   — freeze the backend into server.exe
+#   esphome       — compile + flash ESP32 (heavy; pulls PlatformIO)
+#   mpremote      — deploy MicroPython to Raspberry Pi Pico
+# Arduino flashing uses arduino-cli (a standalone Go binary, not pip).

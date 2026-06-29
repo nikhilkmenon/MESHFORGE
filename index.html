@@ -69,8 +69,8 @@
       Topology: 0 devices &middot; Slowest link: 0ms
     </div>
     <div class="flex gap-3">
-      <button onclick="openModal('upload-modal')" class="px-4 py-1.5 border border-textMuted text-textPrimary rounded hover:border-textPrimary transition-colors font-bold text-xs">
-        Upload Workflow
+      <button onclick="openModal('settings-modal')" class="px-4 py-1.5 border border-textMuted text-textMuted rounded hover:bg-bgSurface transition-colors font-bold text-xs" title="LLM Settings">
+        ⚙️ Settings
       </button>
       <button onclick="openProgramPanel()" class="px-4 py-1.5 border border-accentPurple text-accentPurple rounded hover:bg-accentPurple hover:text-white transition-colors font-bold text-xs">
         Upload Program
@@ -173,6 +173,24 @@
               <option value="Ethernet Boot">Ethernet Boot</option>
             </select>
           </div>
+
+          <!-- Serial port (desktop app only) — for USB Serial flashing -->
+          <div id="config-port-wrap" class="flex-col gap-1.5 mt-2 hidden">
+            <div class="flex items-center justify-between">
+              <label class="text-[10px] font-bold text-textMuted uppercase tracking-wider">Serial Port</label>
+              <button onclick="refreshSerialPorts()" class="text-[10px] text-accentPurple hover:underline">Refresh</button>
+            </div>
+            <select id="config-port" onchange="updateDeviceField('port', this.value)" class="bg-surfaceCard border border-borderDark rounded px-3 py-2 text-textPrimary outline-none focus:border-accentPurple w-full appearance-none text-sm">
+              <option value="">— select port —</option>
+            </select>
+          </div>
+
+          <!-- SSH credentials (desktop app only) — for Pi / Linux deploy -->
+          <div id="config-ssh-wrap" class="flex-col gap-1.5 mt-2 hidden">
+            <label class="text-[10px] font-bold text-textMuted uppercase tracking-wider">SSH Login (Pi / Linux)</label>
+            <input type="text" id="config-ssh-user" oninput="updateDeviceField('sshUser', this.value)" placeholder="username (e.g. pi)" class="bg-surfaceCard border border-borderDark rounded px-3 py-2 text-textPrimary outline-none focus:border-accentPurple w-full font-mono text-sm" />
+            <input type="password" id="config-ssh-pass" oninput="updateDeviceField('sshPass', this.value)" placeholder="password" class="bg-surfaceCard border border-borderDark rounded px-3 py-2 text-textPrimary outline-none focus:border-accentPurple w-full font-mono text-sm" />
+          </div>
         </div>
         
         <div class="p-4 border-t border-borderDark shrink-0 flex flex-col gap-2">
@@ -187,36 +205,24 @@
     </aside>
   </div>
 
-  <!-- Upload Workflow Modal -->
-  <div id="upload-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center">
-    <div class="absolute inset-0 bg-black/60" onclick="closeModal('upload-modal')"></div>
-    <div class="relative bg-bgBase border border-borderDark rounded-lg w-[500px] flex flex-col">
-      <div class="p-4 border-b border-borderDark flex justify-between items-center">
-        <h2 class="text-lg font-bold text-textPrimary">Upload Workflow</h2>
-        <button onclick="closeModal('upload-modal')" class="text-textMuted hover:text-textPrimary">&times;</button>
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center">
+    <div class="absolute inset-0 bg-black/60" onclick="closeModal('settings-modal')"></div>
+    <div class="relative bg-bgBase border border-borderDark rounded-lg w-[500px] max-h-[80vh] flex flex-col">
+      <div class="p-4 border-b border-borderDark flex justify-between items-center shrink-0">
+        <h2 class="text-lg font-bold text-textPrimary">LLM Settings</h2>
+        <button onclick="closeModal('settings-modal')" class="text-textMuted hover:text-white">&times;</button>
       </div>
-      <div class="p-4 flex flex-col gap-4">
-        <p class="text-sm text-textMuted">Paste your workflow YAML below or upload a file to auto-assign tasks based on device capabilities.</p>
-        
-        <div class="flex items-center gap-3">
-          <input type="file" id="workflow-file" accept=".yaml,.yml" class="hidden" onchange="handleFileUpload(event)" />
-          <button onclick="document.getElementById('workflow-file').click()" class="px-4 py-1.5 border border-textMuted text-textPrimary rounded text-xs hover:border-textPrimary transition-colors">
-            Choose File
-          </button>
-          <span id="workflow-filename" class="text-xs text-textMuted italic">No file chosen</span>
+      <div class="p-4 overflow-y-auto font-mono text-sm space-y-4">
+        <div>
+          <label class="block text-textMuted mb-1">Groq API Key</label>
+          <input type="password" id="settings-api-key" placeholder="gsk_..." class="w-full bg-bgSurface border border-borderDark rounded p-2 text-textPrimary focus:outline-none focus:border-accentPurple">
+          <div class="text-xs text-textMuted mt-1">Stored securely in your browser's localStorage.</div>
         </div>
-
-        <textarea id="workflow-yaml" rows="8" class="bg-surfaceCard border border-borderDark rounded p-3 text-textPrimary font-mono text-sm outline-none focus:border-accentPurple w-full resize-none">pipeline:
-  - task: read_temperature
-    needs: [analog_in]
-  - task: detect_anomaly
-    needs: [ml_inference]
-  - task: trigger_fan
-    needs: [pwm, realtime]</textarea>
       </div>
-      <div class="p-4 border-t border-borderDark flex justify-end gap-2 bg-surfaceCard rounded-b-lg">
-        <button onclick="closeModal('upload-modal')" class="px-4 py-1.5 border border-textMuted text-textPrimary rounded hover:border-textPrimary transition-colors text-sm font-bold">Cancel</button>
-        <button onclick="autoAssignTasks()" class="px-4 py-1.5 bg-accentPurple text-white rounded hover:bg-opacity-90 transition-colors text-sm font-bold">Auto-assign Tasks</button>
+      <div class="p-4 border-t border-borderDark flex justify-end gap-3 shrink-0">
+        <button onclick="closeModal('settings-modal')" class="px-4 py-2 border border-borderDark text-textPrimary rounded hover:bg-bgSurface transition-colors font-bold text-sm">Cancel</button>
+        <button onclick="saveSettings()" class="px-4 py-2 bg-accentPurple text-white rounded hover:bg-opacity-90 transition-colors font-bold text-sm">Save Settings</button>
       </div>
     </div>
   </div>
@@ -249,6 +255,62 @@
           </svg>
           Copy JSON
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Conflict Approval Modal — steps through hardware conflicts one at a time -->
+  <div id="conflict-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center">
+    <div class="absolute inset-0 bg-black/70"></div>
+    <div class="relative bg-bgBase border border-borderDark rounded-lg w-[480px] max-w-[92vw] shadow-2xl">
+      <div class="p-4 border-b border-borderDark flex justify-between items-center">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">⚠️</span>
+          <h2 class="text-base font-bold text-textPrimary">Hardware conflict</h2>
+        </div>
+        <span id="conflict-progress" class="text-[11px] font-mono text-textMuted"></span>
+      </div>
+      <div class="p-4 flex flex-col gap-3">
+        <div class="flex items-center gap-2">
+          <span id="conflict-sev" class="px-1.5 py-0.5 rounded text-[10px] font-bold text-white uppercase tracking-wider"></span>
+          <span id="conflict-id" class="text-[11px] font-mono text-textMuted"></span>
+        </div>
+        <div id="conflict-where" class="text-xs font-mono text-textPrimary"></div>
+        <div id="conflict-desc" class="text-xs text-textMuted leading-relaxed"></div>
+        <div class="bg-surfaceCard border border-borderDark rounded p-3">
+          <div class="text-[10px] font-bold text-textMuted uppercase tracking-wider mb-1">Suggested fix</div>
+          <div id="conflict-fix" class="text-xs text-textPrimary leading-relaxed"></div>
+        </div>
+        <!-- Suggest-your-own area (hidden until "Suggest" clicked) -->
+        <div id="conflict-suggest-box" class="hidden flex-col gap-2">
+          <label class="text-[10px] font-bold text-textMuted uppercase tracking-wider">Your suggestion (re-analyses with this constraint)</label>
+          <textarea id="conflict-suggest-text" rows="3"
+            class="bg-surfaceCard border border-borderDark rounded p-2.5 text-textPrimary font-mono text-xs outline-none focus:border-accentPurple w-full resize-none"
+            placeholder="e.g. move read_temp to arduino-01, it's wired to A0"></textarea>
+        </div>
+      </div>
+      <div class="p-4 border-t border-borderDark flex justify-end gap-2 bg-surfaceCard rounded-b-lg">
+        <button id="conflict-skip-btn" onclick="resolveConflict('skip')" class="px-3 py-1.5 border border-textMuted text-textPrimary rounded hover:border-textPrimary transition-colors text-xs font-bold">Skip</button>
+        <button id="conflict-suggest-btn" onclick="conflictToggleSuggest()" class="px-3 py-1.5 border border-accentBlue text-accentBlue rounded hover:bg-accentBlue/10 transition-colors text-xs font-bold">Suggest my own</button>
+        <button id="conflict-approve-btn" onclick="resolveConflict('approve')" class="px-3 py-1.5 bg-accentPurple text-white rounded hover:bg-opacity-90 transition-colors text-xs font-bold">Approve fix</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Flash Console Modal — live output from real hardware flashing -->
+  <div id="flash-modal" class="hidden fixed inset-0 z-[70] flex items-center justify-center">
+    <div class="absolute inset-0 bg-black/70" onclick="closeModal('flash-modal')"></div>
+    <div class="relative bg-bgBase border border-borderDark rounded-lg w-[640px] max-w-[94vw] flex flex-col max-h-[80vh]">
+      <div class="p-4 border-b border-borderDark flex justify-between items-center">
+        <div class="flex items-center gap-2">
+          <span id="flash-spinner" class="inline-block w-4 h-4 border-2 border-textMuted border-t-accentTeal rounded-full animate-spin hidden"></span>
+          <h2 id="flash-title" class="text-base font-bold text-textPrimary">Flashing</h2>
+        </div>
+        <button onclick="closeModal('flash-modal')" class="text-textMuted hover:text-textPrimary text-xl leading-none">&times;</button>
+      </div>
+      <pre id="flash-log" class="flex-1 overflow-y-auto bg-black/40 p-3 m-0 text-[11px] text-textPrimary font-mono whitespace-pre-wrap leading-relaxed"></pre>
+      <div class="p-3 border-t border-borderDark flex justify-end">
+        <button onclick="closeModal('flash-modal')" class="px-4 py-1.5 border border-textMuted text-textPrimary rounded hover:border-textPrimary transition-colors text-sm font-bold">Close</button>
       </div>
     </div>
   </div>
@@ -333,6 +395,27 @@
   </div>
 
   <script>
+    function getLLMConfig() {
+      try {
+        const stored = localStorage.getItem('meshforge_llm_config');
+        if (stored) return JSON.parse(stored);
+      } catch (e) {}
+      return {};
+    }
+    
+    function loadSettings() {
+      const config = getLLMConfig();
+      document.getElementById('settings-api-key').value = config.api_key || '';
+    }
+
+    function saveSettings() {
+      const config = {
+        api_key: document.getElementById('settings-api-key').value.trim()
+      };
+      localStorage.setItem('meshforge_llm_config', JSON.stringify(config));
+      closeModal('settings-modal');
+    }
+
     // State — all 15 devices from DATASET/meshforge_system_prompt.txt SECTION 1.
     // Keyed by canonical KB id so the backend receives real device model names.
     // family drives colour grouping + connection-line styling.
@@ -349,6 +432,7 @@
       'esp32_c3':           { label: 'ESP32-C3',           sub: 'RISC-V · 160MHz',       family: 'ESP',     color: 'accentTeal',  hex: '#1D9E75', badge: 'C3',    caps: ['analog_in', 'pwm', 'gpio', 'realtime', 'wifi', 'ble', 'i2c', 'spi', 'uart_serial', 'deep_sleep'] },
       'esp8266':            { label: 'ESP8266',            sub: 'Xtensa LX106 · 160MHz', family: 'ESP',     color: 'accentTeal',  hex: '#1D9E75', badge: '8266',  caps: ['analog_in', 'pwm', 'gpio', 'wifi', 'i2c', 'spi', 'uart_serial', 'deep_sleep'] },
       // ---- Raspberry Pi family (purple) ----
+      'rpi_3b':             { label: 'Raspberry Pi 3B',    sub: 'Cortex-A53 · 1.2GHz',   family: 'RPi',     color: 'accentPurple',hex: '#7F77DD', badge: 'PI3',   caps: ['pwm', 'gpio', 'wifi', 'ble', 'bt_classic', 'ethernet', 'i2c', 'spi', 'uart_serial', 'ml_inference', 'storage'] },
       'rpi_4b':             { label: 'Raspberry Pi 4B',    sub: 'Cortex-A72 · 1.8GHz',   family: 'RPi',     color: 'accentPurple',hex: '#7F77DD', badge: 'PI4',   caps: ['pwm', 'gpio', 'wifi', 'ble', 'ethernet', 'i2c', 'spi', 'uart_serial', 'ml_inference', 'storage'] },
       'rpi_5':              { label: 'Raspberry Pi 5',     sub: 'Cortex-A76 · 2.4GHz',   family: 'RPi',     color: 'accentPurple',hex: '#7F77DD', badge: 'PI5',   caps: ['pwm', 'gpio', 'wifi', 'ble', 'ethernet', 'i2c', 'spi', 'uart_serial', 'ml_inference', 'storage'] },
       'rpi_pico':           { label: 'Raspberry Pi Pico',  sub: 'RP2040 · 133MHz',       family: 'RPi',     color: 'accentPurple',hex: '#7F77DD', badge: 'PICO',  caps: ['analog_in', 'pwm', 'gpio', 'realtime', 'i2c', 'spi', 'uart_serial'] },
@@ -374,18 +458,6 @@
     let isDragging = false;
     let dragOffsetX = 0;
     let dragOffsetY = 0;
-
-    // File Upload
-    function handleFileUpload(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      document.getElementById('workflow-filename').textContent = file.name;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        document.getElementById('workflow-yaml').value = ev.target.result;
-      };
-      reader.readAsText(file);
-    }
 
     // Drag and Drop from Sidebar
     function handleSidebarDragStart(e, type) {
@@ -598,6 +670,9 @@
       // Flash Method
       document.getElementById('config-flash').value = dev.flashMethod || 'USB Serial';
 
+      // Desktop-app flashing controls: serial port for MCUs, SSH for Pi/Linux.
+      syncFlashControls(dev);
+
       // Render caps
       const capsContainer = document.getElementById('config-capabilities');
       capsContainer.innerHTML = '';
@@ -653,7 +728,7 @@
 
     function updateConnectionBadge(val) {
       const b = document.getElementById('config-latency-badge');
-      const info = connectionLatencies[val];
+      const info = connectionLatencies[val] || { color: 'bg-gray-600', range: 'n/a' };
       b.className = `px-2 py-0.5 rounded text-[10px] font-bold text-white uppercase tracking-wider ${info.color}`;
       b.textContent = info.range;
     }
@@ -661,7 +736,18 @@
     function flashSelectedDevice() {
       if (!selectedId) return;
       const dev = devices[selectedId];
-      alert(`Initiating flash for '${dev.name}' (${dev.type}).\n\nMethod: ${dev.flashMethod}\nHost/IP: ${dev.host || 'Unconfigured'}\n\n[Prototype: Flashing simulated successfully.]`);
+      // Real flashing needs generated code for this device. Find its file.
+      const file = (programState.generatedFiles || []).find(f =>
+        f.device_id === dev.id || f.device_id === dev.type);
+      if (IS_ELECTRON) {
+        if (!file) {
+          alert(`No generated code for '${dev.name}' yet.\n\nOpen "Upload Program" → analyse → "Generate flash-ready code" first, then flash.`);
+          return;
+        }
+        runFlash(dev, file);
+        return;
+      }
+      alert(`Initiating flash for '${dev.name}' (${dev.type}).\n\nMethod: ${dev.flashMethod}\nHost/IP: ${dev.host || 'Unconfigured'}\n\n[Browser prototype: flashing simulated. Run the desktop app for real flashing.]`);
     }
 
     function deleteSelectedDevice() {
@@ -685,7 +771,7 @@
       const count = Object.keys(devices).length;
       let maxVal = 0;
       Object.values(devices).forEach(d => {
-        const v = connectionLatencies[d.connection].val;
+        const v = connectionLatencies[d.connection]?.val || 0;
         if (v > maxVal) maxVal = v;
       });
 
@@ -700,6 +786,7 @@
     // Modals
     function openModal(id) {
       if (id === 'deploy-modal') prepareDeployModal();
+      if (id === 'settings-modal') loadSettings();
       document.getElementById(id).classList.remove('hidden');
     }
 
@@ -707,65 +794,6 @@
       document.getElementById(id).classList.add('hidden');
     }
 
-    // Task Assignment
-    async function autoAssignTasks() {
-      const yaml = document.getElementById('workflow-yaml').value;
-      const btn = document.querySelector('#upload-modal button.bg-accentPurple');
-      const originalText = btn.textContent;
-      btn.textContent = 'AI is Routing...';
-      btn.disabled = true;
-
-      try {
-        const payload = {
-          devices: devices,
-          workflow: yaml
-        };
-        const response = await fetch('/api/route-tasks', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-
-        if (!response.ok) {
-          throw new Error('Failed to route tasks');
-        }
-
-        const result = await response.json();
-        
-        // Clear all tasks
-        Object.values(devices).forEach(d => d.tasks = []);
-
-        // Apply new assignments
-        if (result.assignments && Array.isArray(result.assignments)) {
-          result.assignments.forEach(assign => {
-            // Find device by exact ID
-            let devIdMatch = Object.keys(devices).find(id => id === assign.device);
-            // Fallback to finding by name if LLM returned name instead of ID
-            if (!devIdMatch) {
-                devIdMatch = Object.keys(devices).find(id => devices[id].name === assign.device);
-            }
-            // Fallback to finding by type if LLM returned type
-            if (!devIdMatch) {
-                devIdMatch = Object.keys(devices).find(id => devices[id].type.toLowerCase().includes(assign.device.toLowerCase()) || assign.device.toLowerCase().includes(devices[id].type.toLowerCase()));
-            }
-
-            if (devIdMatch) {
-              devices[devIdMatch].tasks.push(assign.function);
-            } else {
-              console.warn("Could not find matching device for assignment:", assign);
-            }
-          });
-        }
-        
-        renderCanvas();
-        closeModal('upload-modal');
-      } catch (err) {
-        alert('Error communicating with AI routing backend: ' + err.message);
-      } finally {
-        btn.textContent = originalText;
-        btn.disabled = false;
-      }
-    }
 
     // Deploy
     function prepareDeployModal() {
@@ -848,7 +876,11 @@
       priorities: [...DEFAULT_PRIORITIES],
       constraints: '',
       domainNotes: '',
-      lastResult: null
+      lastResult: null,
+      conflicts: [],                    // conflicts pending review
+      conflictIndex: 0,                 // which conflict the modal is showing
+      resolutions: {},                  // { conflictKey: 'approve'|'skip'|'suggest' }
+      generatedFiles: []                // flash-ready files from /api/generate-code
     };
 
     // Task-type → badge colour (sensor=amber, compute=purple, actuator=teal, storage=blue, network=green)
@@ -1049,12 +1081,9 @@
     function preScreen(code, canvasDevices) {
       const errors = [];
       if (code.length < 20) errors.push('Code is too short — minimum 20 characters.');
-      if (code.length > 20000) errors.push(`Code too large (${code.length.toLocaleString()} chars, max 20,000). Split into smaller files.`);
-      if (code.split('\n').length > 500) errors.push('Code too long (max 500 lines).');
 
       const fnCount = countFunctions(code);
       if (fnCount === 0) errors.push('No functions found. MeshForge routes at the function level — define at least one function.');
-      if (fnCount > 50) errors.push(`Too many functions (${fnCount}, max 50). Split into separate files.`);
 
       if (canvasDevices.length === 0) errors.push('No devices on canvas. Add at least one device before analysing.');
 
@@ -1113,9 +1142,14 @@
       const notes = programState.domainNotes.split('\n').map(s => s.trim()).filter(Boolean);
 
       const lang = detectLang(programState.code);
+      let sendCode = programState.code;
+      if (sendCode.length > 10000) {
+        sendCode = sendCode.substring(0, 10000) + '\n\n... [CODE TRUNCATED TO FIT API LIMITS] ...';
+      }
+      
       return `PROGRAM (${langLabel(lang)} source — route each function to the best device):
 \`\`\`${lang}
-${programState.code}
+${sendCode}
 \`\`\`
 
 DEPLOYMENT CONTEXT:
@@ -1172,10 +1206,14 @@ ${notes.length ? notes.map(n => '  - ' + n).join('\n') : '  (none)'}`;
       }, 400);
 
       try {
-        const response = await fetch('/api/route-tasks', {
+        const response = await apiFetch('/api/route-tasks', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ devices: devices, workflow: buildProgramWorkflow() })
+          body: JSON.stringify({ 
+            devices: devices, 
+            workflow: buildProgramWorkflow(),
+            llm_config: getLLMConfig()
+          })
         });
         if (!response.ok) {
           let detail = `Server responded ${response.status}`;
@@ -1192,6 +1230,7 @@ ${notes.length ? notes.map(n => '  - ' + n).join('\n') : '  (none)'}`;
           return;
         }
         renderAnalyseResults(parsed, warnings);
+        startConflictReview(parsed);
       } catch (err) {
         setProgramError(err.message || 'Unknown error contacting routing backend.');
       } finally {
@@ -1239,10 +1278,13 @@ ${notes.length ? notes.map(n => '  - ' + n).join('\n') : '  (none)'}`;
           <button onclick="applyAnalysisToCanvas()" class="flex-1 py-2 bg-accentPurple text-white rounded hover:bg-opacity-90 transition-colors font-bold text-xs">Apply to canvas</button>
           <button onclick="toggleFullJson()" class="px-3 py-2 border border-textMuted text-textPrimary rounded hover:border-textPrimary transition-colors font-bold text-xs">View full JSON</button>
         </div>
+        <button id="program-codegen-btn" onclick="generateFlashCode()" class="w-full mt-2 py-2.5 bg-accentTeal text-white rounded hover:bg-opacity-90 transition-colors font-bold text-xs">Generate flash-ready code</button>
+        <div id="program-codegen"></div>
         <pre id="program-json" class="hidden mt-2 bg-surfaceCard border border-borderDark rounded p-3 text-[10px] text-textPrimary font-mono overflow-x-auto whitespace-pre-wrap"></pre>`;
 
       results.innerHTML = html;
       document.getElementById('program-json').textContent = JSON.stringify(parsed, null, 2);
+      if (programState.generatedFiles.length) renderGeneratedFiles();
     }
 
     function toggleFullJson() {
@@ -1268,6 +1310,341 @@ ${notes.length ? notes.map(n => '  - ' + n).join('\n') : '  (none)'}`;
 
       renderCanvas();
       closeProgramPanel();
+    }
+
+    // ---------- CONFLICT REVIEW (approve / suggest pop-ups) ----------
+    // Collect conflicts from the LLM `conflicts` array PLUS any blocked_devices
+    // (which renderAnalyseResults otherwise drops) and surface them as a stepped modal.
+    function gatherConflicts(parsed) {
+      const list = [];
+      (parsed.conflicts || []).forEach((c, i) => {
+        list.push({
+          key: 'c' + i,
+          id: c.id || '—',
+          severity: (c.severity || 'warning').toLowerCase(),
+          function: c.function || '',
+          device: c.device || '',
+          description: c.description || '',
+          suggested_fix: c.suggested_fix || '',
+          fix_type: c.fix_type || 'note',
+          suggested_device: c.suggested_device || ''
+        });
+      });
+      (parsed.assignments || []).forEach(a => {
+        Object.entries(a.blocked_devices || {}).forEach(([dev, reason]) => {
+          list.push({
+            key: 'b_' + (a.function || '') + '_' + dev,
+            id: 'BLOCKED',
+            severity: 'critical',
+            function: a.function || '',
+            device: dev,
+            description: reason || (dev + ' is blocked for this function.'),
+            suggested_fix: (a.device && a.device !== 'UNASSIGNED')
+              ? ('Keep ' + a.function + ' on ' + a.device + ' (already routed away from ' + dev + ').')
+              : ('Move ' + a.function + ' to a capable device on the canvas.'),
+            fix_type: 'note',
+            suggested_device: ''
+          });
+        });
+      });
+      return list;
+    }
+
+    function startConflictReview(parsed) {
+      programState.conflicts = gatherConflicts(parsed);
+      programState.conflictIndex = 0;
+      programState.resolutions = {};
+      if (programState.conflicts.length === 0) return;
+      showConflict();
+    }
+
+    function showConflict() {
+      const c = programState.conflicts[programState.conflictIndex];
+      if (!c) { closeModal('conflict-modal'); afterConflictReview(); return; }
+      document.getElementById('conflict-progress').textContent =
+        (programState.conflictIndex + 1) + ' of ' + programState.conflicts.length;
+      const sev = document.getElementById('conflict-sev');
+      sev.textContent = c.severity;
+      sev.style.backgroundColor = c.severity === 'critical' ? '#B91C1C' : '#B45309';
+      document.getElementById('conflict-id').textContent = c.id;
+      document.getElementById('conflict-where').textContent = (c.function || '—') + ' → ' + (c.device || '—');
+      document.getElementById('conflict-desc').textContent = c.description;
+      document.getElementById('conflict-fix').textContent = c.suggested_fix || '(no specific fix suggested)';
+
+      const box = document.getElementById('conflict-suggest-box');
+      box.classList.add('hidden'); box.classList.remove('flex');
+      document.getElementById('conflict-suggest-text').value = '';
+      document.getElementById('conflict-suggest-btn').textContent = 'Suggest my own';
+
+      const approveBtn = document.getElementById('conflict-approve-btn');
+      approveBtn.textContent = (c.fix_type === 'reassign' && c.suggested_device)
+        ? ('Approve → ' + c.suggested_device) : 'Approve fix';
+      openModal('conflict-modal');
+    }
+
+    function conflictToggleSuggest() {
+      const box = document.getElementById('conflict-suggest-box');
+      const btn = document.getElementById('conflict-suggest-btn');
+      if (box.classList.contains('hidden')) {
+        box.classList.remove('hidden'); box.classList.add('flex');
+        btn.textContent = 'Submit suggestion';
+        document.getElementById('conflict-suggest-text').focus();
+      } else {
+        resolveConflict('suggest');
+      }
+    }
+
+    function resolveConflict(action) {
+      const c = programState.conflicts[programState.conflictIndex];
+      if (!c) return;
+      programState.resolutions[c.key] = action;
+
+      if (action === 'suggest') {
+        const txt = document.getElementById('conflict-suggest-text').value.trim();
+        if (!txt) { document.getElementById('conflict-suggest-text').focus(); return; }
+        // Append suggestion to constraints and re-analyse so the LLM honours it.
+        programState.constraints = (programState.constraints ? programState.constraints + '\n' : '') + txt;
+        const ctEl = document.getElementById('program-constraints');
+        if (ctEl) ctEl.value = programState.constraints;
+        closeModal('conflict-modal');
+        analyseProgram();
+        return;
+      }
+
+      if (action === 'approve' && c.fix_type === 'reassign' && c.suggested_device && programState.lastResult) {
+        const a = (programState.lastResult.assignments || []).find(x => x.function === c.function);
+        if (a) a.device = c.suggested_device;
+      }
+
+      programState.conflictIndex++;
+      showConflict();
+    }
+
+    // After review: re-render results so any reassignments are reflected.
+    function afterConflictReview() {
+      if (programState.lastResult) renderAnalyseResults(programState.lastResult, []);
+    }
+
+    // ---------- FLASH-READY CODE GENERATION ----------
+    const LANG_BADGE = { yaml: '#1D9E75', cpp: '#BA7517', python: '#7F77DD' };
+
+    async function generateFlashCode() {
+      const parsed = programState.lastResult;
+      if (!parsed || !parsed.assignments) return;
+      const btn = document.getElementById('program-codegen-btn');
+      const out = document.getElementById('program-codegen');
+      btn.disabled = true;
+      const orig = btn.textContent;
+      btn.textContent = 'Generating…';
+      out.innerHTML = `
+        <div class="flex items-center gap-3 text-textMuted text-sm py-4">
+          <span class="inline-block w-4 h-4 border-2 border-textMuted border-t-accentTeal rounded-full animate-spin"></span>
+          <span>Generating flash-ready code…</span>
+        </div>`;
+      try {
+        const response = await apiFetch('/api/generate-code', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            devices: devices,
+            assignments: parsed.assignments,
+            constraints: programState.constraints,
+            power: programState.powerSources,
+            code: programState.code,
+            llm_config: getLLMConfig()
+          })
+        });
+        if (!response.ok) {
+          let detail = 'Server responded ' + response.status;
+          try { const e = await response.json(); if (e.detail) detail = e.detail; } catch (_) {}
+          throw new Error(detail);
+        }
+        const data = await response.json();
+        programState.generatedFiles = data.files || [];
+        renderGeneratedFiles();
+      } catch (err) {
+        out.innerHTML = `<div class="border border-red-900 bg-[#2D161A] rounded p-3 text-xs text-red-300 font-mono">Code generation failed: ${(err.message || 'unknown').replace(/</g, '&lt;')}</div>`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
+    }
+
+    function renderGeneratedFiles() {
+      const out = document.getElementById('program-codegen');
+      if (!out) return;
+      const files = programState.generatedFiles;
+      if (!files.length) { out.innerHTML = '<div class="text-xs text-textMuted italic py-2">No code generated.</div>'; return; }
+      let html = '<div class="flex flex-col gap-2.5 mt-3">';
+      files.forEach((f, i) => {
+        const color = LANG_BADGE[f.language] || '#6B7A99';
+        html += `
+          <div class="bg-surfaceCard border border-borderDark rounded-lg overflow-hidden">
+            <div class="flex items-center justify-between gap-2 p-2.5 cursor-pointer" onclick="toggleCodeFile(${i})">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-textMuted text-xs">▸</span>
+                <span class="font-mono font-bold text-textPrimary text-xs truncate">${(f.filename || 'file').replace(/</g, '&lt;')}</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold text-white uppercase shrink-0" style="background-color:${color}">${(f.language || '?').replace(/</g, '&lt;')}</span>
+              </div>
+              <span class="text-[10px] font-mono text-textMuted shrink-0 truncate">${(f.device_label || f.device_id || '').replace(/</g, '&lt;')}</span>
+            </div>
+            <div id="codefile-${i}" class="hidden border-t border-borderDark">
+              <pre class="bg-bgBase p-3 text-[10px] text-textPrimary font-mono overflow-x-auto whitespace-pre max-h-72 overflow-y-auto">${(f.code || '').replace(/</g, '&lt;')}</pre>
+              ${f.flash_instructions ? `<div class="px-3 py-2 text-[10px] text-textMuted font-mono border-t border-borderDark"><span class="text-accentTeal font-bold">FLASH:</span> ${f.flash_instructions.replace(/</g, '&lt;')}</div>` : ''}
+              <div class="flex gap-2 p-2.5 border-t border-borderDark">
+                <button onclick="copyCodeFile(${i})" class="px-3 py-1.5 border border-textMuted text-textPrimary rounded text-[11px] hover:border-textPrimary font-bold">Copy</button>
+                <button onclick="downloadCodeFile(${i})" class="px-3 py-1.5 border border-textMuted text-textPrimary rounded text-[11px] hover:border-textPrimary font-bold">Download</button>
+                <button onclick="flashGeneratedFile(${i})" class="ml-auto px-3 py-1.5 bg-accentTeal text-white rounded text-[11px] hover:bg-opacity-90 font-bold">Flash device</button>
+              </div>
+            </div>
+          </div>`;
+      });
+      html += '</div>';
+      out.innerHTML = html;
+    }
+
+    function toggleCodeFile(i) {
+      const el = document.getElementById('codefile-' + i);
+      if (el) el.classList.toggle('hidden');
+    }
+
+    function copyCodeFile(i) {
+      const f = programState.generatedFiles[i];
+      if (f) navigator.clipboard.writeText(f.code || '');
+    }
+
+    function downloadCodeFile(i) {
+      const f = programState.generatedFiles[i];
+      if (!f) return;
+      const blob = new Blob([f.code || ''], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = f.filename || 'meshforge_code.txt';
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function flashGeneratedFile(i) {
+      const f = programState.generatedFiles[i];
+      if (!f) return;
+      // Match this file to a canvas device (by id, then type).
+      const id = Object.keys(devices).find(k => k === f.device_id)
+        || Object.keys(devices).find(k => devices[k].type === f.device_id);
+      const dev = id ? devices[id] : null;
+      if (id) selectedId = id;
+      if (IS_ELECTRON) {
+        if (!dev) { alert(`Add ${f.device_label || f.device_id} to the canvas to configure its port/host before flashing.`); return; }
+        runFlash(dev, f);
+        return;
+      }
+      alert(`Flashing ${f.filename} to '${f.device_label || f.device_id}'.\n\nTarget: ${f.target}\n${f.flash_instructions || ''}\n\n[Browser prototype: flashing simulated. Run the desktop app for real flashing.]`);
+    }
+
+    // ---------- DESKTOP (Electron) FLASHING BRIDGE ----------
+    const IS_ELECTRON = !!(window.meshforge && window.meshforge.flashDevice);
+    let serialPorts = [];
+
+    // The UI may be served by the backend itself (Electron sidecar or uvicorn →
+    // same origin) or opened standalone (file:// or a static dev server). Try the
+    // current origin first, then fall back to the default uvicorn address, so a
+    // relative /api call can't fail with "Failed to fetch" just because of how the
+    // page was opened. The first base that connects is reused for later calls.
+    const API_BASES = IS_ELECTRON ? [''] : ['', 'http://127.0.0.1:8000'];
+    let apiBase = null;
+    async function apiFetch(path, options) {
+      const bases = apiBase !== null ? [apiBase] : API_BASES;
+      let lastErr;
+      for (const base of bases) {
+        try {
+          const res = await fetch(base + path, options);
+          apiBase = base; // this origin reached the backend — remember it
+          return res;
+        } catch (e) {
+          lastErr = e; // network-level failure (e.g. wrong origin) — try the next base
+        }
+      }
+      throw new Error(
+        'Could not reach the MeshForge backend. Start it with "python -m uvicorn server:app --port 8000" ' +
+        'and open the app at http://127.0.0.1:8000/, or use the desktop app.'
+      );
+    }
+
+    // Build the job payload the main process needs and invoke the native flasher.
+    async function runFlash(dev, file) {
+      const t = deviceTypes[dev.type] || {};
+      const job = {
+        deviceId: dev.id,
+        deviceType: dev.type,
+        family: t.family,
+        target: file.target,
+        method: dev.flashMethod || 'USB Serial',
+        port: dev.port || '',
+        host: dev.host || '',
+        ssh: { username: dev.sshUser || '', password: dev.sshPass || '', port: 22 },
+        filename: file.filename,
+        code: file.code
+      };
+      openFlashConsole(`Flashing ${file.filename} → ${dev.name}`);
+      const res = await window.meshforge.flashDevice(job);
+      appendFlashLog(res && res.ok ? '\n✓ Done.\n' : `\n✗ Failed: ${(res && res.error) || 'unknown error'}\n`);
+      setFlashBusy(false);
+    }
+
+    function openFlashConsole(title) {
+      document.getElementById('flash-title').textContent = title;
+      document.getElementById('flash-log').textContent = '';
+      setFlashBusy(true);
+      openModal('flash-modal');
+    }
+    function setFlashBusy(busy) {
+      document.getElementById('flash-spinner').classList.toggle('hidden', !busy);
+    }
+    function appendFlashLog(line) {
+      const el = document.getElementById('flash-log');
+      if (!el) return;
+      el.textContent += line;
+      el.scrollTop = el.scrollHeight;
+    }
+
+    // Show/hide the serial-port picker (MCUs) vs SSH fields (Pi/Linux) per device.
+    function syncFlashControls(dev) {
+      const t = deviceTypes[dev.type] || {};
+      const usesSerial = IS_ELECTRON && (t.family === 'ESP' || t.family === 'Arduino' || dev.type.startsWith('rpi_pico'));
+      const usesSsh = IS_ELECTRON && (t.family === 'RPi' || t.family === 'Linux') && !dev.type.startsWith('rpi_pico');
+      const portWrap = document.getElementById('config-port-wrap');
+      const sshWrap = document.getElementById('config-ssh-wrap');
+      portWrap.classList.toggle('hidden', !usesSerial);
+      portWrap.classList.toggle('flex', usesSerial);
+      sshWrap.classList.toggle('hidden', !usesSsh);
+      sshWrap.classList.toggle('flex', usesSsh);
+      if (usesSerial) { renderPortOptions(); document.getElementById('config-port').value = dev.port || ''; }
+      if (usesSsh) {
+        document.getElementById('config-ssh-user').value = dev.sshUser || '';
+        document.getElementById('config-ssh-pass').value = dev.sshPass || '';
+      }
+    }
+
+    function renderPortOptions() {
+      const sel = document.getElementById('config-port');
+      const current = sel.value;
+      sel.innerHTML = '<option value="">— select port —</option>' +
+        serialPorts.map(p => `<option value="${p.path}">${p.friendlyName || p.path}</option>`).join('');
+      sel.value = current;
+    }
+
+    async function refreshSerialPorts() {
+      if (!IS_ELECTRON || !window.meshforge.listPorts) return;
+      const res = await window.meshforge.listPorts();
+      serialPorts = (res && res.ports) || [];
+      renderPortOptions();
+      if (selectedId && devices[selectedId]) document.getElementById('config-port').value = devices[selectedId].port || '';
+      if (res && !res.ok && res.error) console.warn('listPorts:', res.error);
+    }
+
+    // Stream native logs into the flash console.
+    if (IS_ELECTRON && window.meshforge.onLog) {
+      window.meshforge.onLog((line) => appendFlashLog(line));
+      refreshSerialPorts();
     }
 
     // Device palette (left sidebar) — built from deviceTypes, grouped by family

@@ -12,6 +12,12 @@ dist
 dist-ssr
 *.local
 
+# Packaging artifacts
+dist-backend/
+build/
+vendor/
+*.spec.bak
+
 # Secrets — never commit the LLM API key
 API KEY
 .env

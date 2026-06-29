@@ -187,6 +187,26 @@ DEVICE: esp8266  (ESP-12E/F)
   Storage FS:  NO — no filesystem
   NOTES:       Predecessor to ESP32. Only 1 ADC (A0). Very limited GPIO. No BT. No true deep sleep wake on GPIO. Legacy — use ESP32 for new designs.
 
+DEVICE: rpi_3b  (3 Model B)
+  CPU:         4x ARM Cortex-A53 @ 1200 MHz, 64-bit
+  RAM:         1048576 KB   Flash: 0 KB   EEPROM: 0 B
+  GPIO:        28 pins, max 16mA/pin, 50mA total
+  ADC:         0ch × 0-bit @ 0.0kSPS, max 3.3V
+  DAC:         0ch × 0-bit
+  PWM:         2ch, max 50000000Hz, 0-bit
+  I2C:         1 interface(s), max 400kHz
+  SPI:         2 interface(s), max 125MHz
+  UART:        2 interface(s), max 115200 baud
+  WiFi:        YES (802.11 b/g/n 2.4GHz, 150Mbps)
+  Bluetooth:   YES (BLE 4.1, Classic=True)
+  Ethernet:    YES (100Mbps)
+  Power:       5.0V operating, 0uA sleep, 2500mA active
+  Realtime:    NO — OS jitter present
+  Linux:       YES — full OS
+  ML:          YES
+  Storage FS:  YES — files/SQLite work
+  NOTES:       1GB LPDDR2 RAM. No onboard ADC — needs external ADC HAT. 10/100 Ethernet over USB (not gigabit). 2.4GHz-only WiFi (802.11n). Bluetooth 4.1 with Classic + BLE. Quad Cortex-A53 @ 1.2GHz (BCM2837). NOT realtime — OS scheduling jitter. ML inference possible but slow (CPU-only, 1GB RAM).
+
 DEVICE: rpi_4b  (4 Model B)
   CPU:         4x ARM Cortex-A72 @ 1800 MHz, 64-bit
   RAM:         8388608 KB   Flash: 0 KB   EEPROM: 0 B
@@ -670,6 +690,21 @@ These are HARD constraints. Violating them causes hardware damage or silent fail
   Conflict:    gpio + no_native → CAPABILITY_ABSENT
   Description: Standard x86 Linux PC has no GPIO pins. Cannot do sensor/actuator tasks without external USB adapter.
   Mitigation:  Add USB-GPIO adapter: CH341 (8 GPIO via USB), FT232H (16 GPIO + SPI/I2C/UART via USB), or USB-serial Arduino bridge. Routing engine should flag: x86 Linux cannot be assigned gpio/analog_in/pwm tasks without external hardware noted.
+
+[C026] 🚨 CRITICAL  Device: rpi_3b
+  Conflict:    analog_in + any → CAPABILITY_ABSENT
+  Description: Raspberry Pi 3 has no ADC hardware whatsoever. GPIO pins are digital only.
+  Mitigation:  Add external ADC via I2C (ADS1115 = 16-bit 4-channel) or SPI (MCP3208 = 12-bit 8-channel). Routing engine must NEVER assign analog_in tasks to Pi without external ADC noted in context.
+
+[C027] 🚨 CRITICAL  Device: rpi_3b
+  Conflict:    realtime + any → CAPABILITY_DEGRADED
+  Description: Linux kernel on Pi introduces scheduling jitter of 100us to 10ms. Tasks requiring microsecond timing WILL miss deadlines.
+  Mitigation:  Use PREEMPT_RT kernel to reduce jitter to <150us worst case. Even then — do NOT assign sub-millisecond timing tasks to Pi. Arduino or ESP32 required for true realtime.
+
+[C028] 🚨 CRITICAL  Device: rpi_3b
+  Conflict:    gpio_voltage + 5v_logic → HARDWARE_CONFLICT
+  Description: Raspberry Pi GPIO pins are 3.3V logic and NOT 5V tolerant. 5V input will permanently damage the BCM2837 chip.
+  Mitigation:  Level shifters required for any 5V sensor/actuator connection to Pi GPIO. Maximum safe input: 3.3V. Maximum safe output current: 16mA per pin.
 
 SECTION 4: ROUTING DECISION RULES
 ----------------------------------------------------------------------
