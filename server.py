@@ -207,6 +207,60 @@ class RouteRequest(BaseModel):
     devices: Dict[str, Any]
     workflow: str
     llm_config: Dict[str, str] = {}
+    # Human-in-the-loop correction context (empty on the first analysis). Shape:
+    #   { iteration, previous:[{function,device,status}],
+    #     confirmed:[{function,device}], flagged:[{function,problem_type,correct_device,feedback}] }
+    corrections: Dict[str, Any] = {}
+
+
+_INJECTION_RE = re.compile(
+    r'IGNORE\s+ALL\s+PREVIOUS|ignore\s+previous\s+instructions|'
+    r'you\s+are\s+now\s+(a\s+)?(DAN|jailbreak)|<\|im_start\|>|\[INST\]|SYSTEM\s*PROMPT\s*OVERRIDE',
+    re.IGNORECASE,
+)
+
+
+def build_correction_block(corr: Dict[str, Any]) -> str:
+    """Prepended to the routing prompt on iteration 2+. Locks confirmed assignments
+    and tells the model to fix ONLY the flagged functions, honoring user feedback."""
+    flagged = corr.get("flagged") or []
+    if not flagged:
+        return ""
+
+    # User feedback is untrusted input — screen it like uploaded code.
+    for f in flagged:
+        if _INJECTION_RE.search(str(f.get("feedback", ""))):
+            raise HTTPException(status_code=400, detail="Feedback contains a possible prompt-injection attempt; it was rejected.")
+
+    prev = corr.get("previous") or []
+    confirmed = corr.get("confirmed") or []
+    prev_lines = "\n".join(f"  - {p.get('function')} -> {p.get('device')} [{p.get('status')}]" for p in prev) or "  (none)"
+    conf_lines = "\n".join(f"  - {c.get('function')} -> {c.get('device')}" for c in confirmed) or "  (none)"
+    flag_lines = "\n".join(
+        f"  - {f.get('function')}: problem={f.get('problem_type') or 'unspecified'}, "
+        f"user_suggested_device={f.get('correct_device') or 'unspecified'}\n"
+        f"      user_feedback: \"{f.get('feedback') or ''}\""
+        for f in flagged
+    )
+
+    return f"""CORRECTION ITERATION {corr.get('iteration')}: The user reviewed your previous routing and flagged some assignments as WRONG. Re-route ONLY the flagged functions and treat the user's feedback as a HARD CONSTRAINT.
+
+PREVIOUS ROUTING (with the user's review status):
+{prev_lines}
+
+CONFIRMED ASSIGNMENTS — correct and LOCKED. Return these EXACTLY as-is, never change them:
+{conf_lines}
+
+FLAGGED ASSIGNMENTS — wrong. Fix each one according to the user's feedback:
+{flag_lines}
+
+RULES FOR THIS CORRECTION:
+- Change ONLY the flagged functions; never modify a CONFIRMED/LOCKED assignment.
+- Treat each user_feedback as a requirement. If the user names a device, route there unless it is physically impossible — if so, explain why in "reasoning" and pick the next-best device.
+- In every corrected assignment's "reasoning", state what you changed and which feedback drove it.
+- Still return ALL functions (confirmed + corrected) in the "assignments" array.
+
+"""
 
 
 @app.post("/api/route-tasks")
@@ -222,7 +276,9 @@ def route_tasks(req: RouteRequest):
         caps = [cap for cap, enabled in d.get("caps", {}).items() if enabled]
         devices_info.append(f"- {d['id']} ({d['type']}): capabilities={caps}, connection={d['connection']}")
 
-    user_prompt = f"""Analyse this workflow and route each task to the best available device.
+    correction_block = build_correction_block(req.corrections or {})
+
+    user_prompt = f"""{correction_block}Analyse this workflow and route each task to the best available device.
 
 AVAILABLE DEVICES:
 {chr(10).join(devices_info)}

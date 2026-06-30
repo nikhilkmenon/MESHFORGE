@@ -75,7 +75,7 @@
       <button onclick="openProgramPanel()" class="px-4 py-1.5 border border-accentPurple text-accentPurple rounded hover:bg-accentPurple hover:text-white transition-colors font-bold text-xs">
         Upload Program
       </button>
-      <button onclick="openModal('deploy-modal')" class="px-4 py-1.5 bg-accentPurple text-white rounded hover:bg-opacity-90 transition-colors font-bold text-xs">
+      <button id="deploy-btn" onclick="openModal('deploy-modal')" class="px-4 py-1.5 bg-accentPurple text-white rounded hover:bg-opacity-90 transition-colors font-bold text-xs">
         Deploy All
       </button>
     </div>
@@ -877,6 +877,7 @@
       constraints: '',
       domainNotes: '',
       lastResult: null,
+      correction: null,                 // human-in-the-loop correction session (see startCorrectionSession)
       conflicts: [],                    // conflicts pending review
       conflictIndex: 0,                 // which conflict the modal is showing
       resolutions: {},                  // { conflictKey: 'approve'|'skip'|'suggest' }
@@ -1229,7 +1230,7 @@ ${notes.length ? notes.map(n => '  - ' + n).join('\n') : '  (none)'}`;
           setProgramError('Post-validation failed:\n' + errors.map(e => '• ' + e).join('\n'));
           return;
         }
-        renderAnalyseResults(parsed, warnings);
+        startCorrectionSession(parsed, warnings);
         startConflictReview(parsed);
       } catch (err) {
         setProgramError(err.message || 'Unknown error contacting routing backend.');
@@ -1240,51 +1241,298 @@ ${notes.length ? notes.map(n => '  - ' + n).join('\n') : '  (none)'}`;
       }
     }
 
-    function renderAnalyseResults(parsed, warnings) {
-      const assignments = parsed.assignments || [];
+    // ============================================================
+    // HUMAN-IN-THE-LOOP CORRECTION LOOP
+    // The first routing result is an opening proposal. The user confirms cards
+    // they agree with (locked green, untouchable by the LLM) and flags wrong ones
+    // with structured feedback. "Re-analyse with corrections" reprompts the LLM to
+    // fix ONLY the flagged functions, capped at 5 iterations with a manual override
+    // escape hatch. Deploy unlocks only when every card is confirmed.
+    // ============================================================
+
+    const PROBLEM_TYPES = [
+      ['wrong_device',          'Wrong device'],
+      ['wrong_task_type',       'Wrong task type'],
+      ['unassigned_but_known',  'UNASSIGNED — but I know the device'],
+      ['should_be_unassigned',  'Should not run on any device'],
+      ['other',                 'Other / see notes'],
+    ];
+
+    function escapeHtml(s) {
+      return String(s == null ? '' : s).replace(/[&<>"]/g, m =>
+        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
+    }
+    function looksLikeInjection(t) {
+      return [/IGNORE\s+ALL\s+PREVIOUS/i, /ignore\s+previous\s+instructions/i,
+        /you\s+are\s+now\s+(a\s+)?(DAN|jailbreak)/i, /<\|im_start\|>/, /\[INST\]/,
+        /SYSTEM\s*PROMPT\s*OVERRIDE/i].some(p => p.test(t || ''));
+    }
+
+    // Start a fresh correction session from the initial routing result.
+    function startCorrectionSession(parsed, warnings) {
+      programState.lastResult = parsed;
+      programState.correction = {
+        iteration: 1,
+        maxIterations: 5,
+        assignments: parsed.assignments || [],   // single source of truth (mutated in place)
+        confirmed: {},                            // { functionName: true }
+        flags: {},                                // { functionName: {problemType, correctDevice, feedback} }
+        history: [],
+        warnings: warnings || [],
+      };
+      renderCorrectionUI();
+    }
+
+    function correctionCounts() {
+      const c = programState.correction;
+      let confirmed = 0, flagged = 0, pending = 0;
+      c.assignments.forEach(a => {
+        if (c.confirmed[a.function]) confirmed++;
+        else if (c.flags[a.function]) flagged++;
+        else pending++;
+      });
+      return { confirmed, flagged, pending, total: c.assignments.length };
+    }
+
+    function correctionDeviceOptions(sel) {
+      let opts = `<option value="" ${!sel ? 'selected' : ''}>— pick device —</option>`;
+      Object.values(devices).forEach(d => {
+        opts += `<option value="${d.id}" ${sel === d.id ? 'selected' : ''}>${escapeHtml(d.name)} (${d.type})</option>`;
+      });
+      opts += `<option value="UNASSIGNED" ${sel === 'UNASSIGNED' ? 'selected' : ''}>UNASSIGNED (none)</option>`;
+      return opts;
+    }
+
+    function renderCorrectionUI() {
+      const c = programState.correction;
       const results = document.getElementById('program-results');
+      const { confirmed, flagged, pending, total } = correctionCounts();
+      const allConfirmed = total > 0 && confirmed === total;
+      const atCap = c.iteration >= c.maxIterations;
 
       let html = '';
-      if (warnings && warnings.length) {
+      if (c.warnings && c.warnings.length) {
         html += `<div class="border border-amber-800 bg-[#2A2210] rounded p-2.5 mb-3 text-[11px] text-amber-300 font-mono">
-          ${warnings.map(w => '⚠ ' + w).join('<br>')}</div>`;
+          ${c.warnings.map(w => '⚠ ' + escapeHtml(w)).join('<br>')}</div>`;
       }
 
+      const pct = total ? Math.round((confirmed / total) * 100) : 0;
+      html += `
+        <div class="bg-surfaceCard border border-borderDark rounded-lg p-3 mb-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-textPrimary">Review routing — iteration ${c.iteration}/${c.maxIterations}</span>
+            <span class="text-[10px] font-mono text-textMuted">${confirmed} confirmed · ${flagged} flagged · ${pending} to review</span>
+          </div>
+          <div class="h-1.5 bg-bgBase rounded overflow-hidden"><div class="h-full bg-accentTeal transition-all" style="width:${pct}%"></div></div>
+        </div>`;
+
       html += '<div class="flex flex-col gap-2.5">';
-      assignments.forEach((a, idx) => {
-        const tt = (a.task_type || '').toLowerCase();
-        const color = TASK_TYPE_COLORS[tt] || '#6B7A99';
-        const device = a.device || 'UNASSIGNED';
-        const needs = (a.needs || []).map(c =>
-          `<span class="px-1.5 py-0.5 rounded bg-bgBase border border-borderDark text-[10px] font-mono text-textMuted">${c}</span>`
-        ).join(' ');
-        const reasoning = (a.reasoning || '').replace(/</g, '&lt;');
-        html += `
-          <div class="bg-surfaceCard border border-borderDark rounded-lg p-3 flex flex-col gap-1.5">
-            <div class="flex justify-between items-center gap-2">
-              <span class="font-mono font-bold text-textPrimary text-xs truncate">${(a.function || '—').replace(/</g,'&lt;')}</span>
-              ${tt ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold text-white uppercase tracking-wider shrink-0" style="background-color:${color}">${tt}</span>` : ''}
-            </div>
-            <div class="text-xs text-textMuted font-mono">→ <span class="text-textPrimary">${device}</span></div>
-            ${needs ? `<div class="flex flex-wrap gap-1">${needs}</div>` : ''}
-            ${reasoning ? `<div class="text-[11px] text-textMuted leading-snug program-reason line-clamp-2 cursor-pointer" onclick="this.classList.toggle('line-clamp-2')" title="Click to expand">Reason: ${reasoning}</div>` : ''}
-          </div>`;
+      c.assignments.forEach((a, idx) => {
+        const state = c.confirmed[a.function] ? 'confirmed' : (c.flags[a.function] ? 'flagged' : 'pending');
+        html += renderCorrectionCard(a, idx, state);
       });
       html += '</div>';
 
-      // Action buttons
-      html += `
-        <div class="flex gap-2 mt-3">
-          <button onclick="applyAnalysisToCanvas()" class="flex-1 py-2 bg-accentPurple text-white rounded hover:bg-opacity-90 transition-colors font-bold text-xs">Apply to canvas</button>
-          <button onclick="toggleFullJson()" class="px-3 py-2 border border-textMuted text-textPrimary rounded hover:border-textPrimary transition-colors font-bold text-xs">View full JSON</button>
-        </div>
-        <button id="program-codegen-btn" onclick="generateFlashCode()" class="w-full mt-2 py-2.5 bg-accentTeal text-white rounded hover:bg-opacity-90 transition-colors font-bold text-xs">Generate flash-ready code</button>
-        <div id="program-codegen"></div>
-        <pre id="program-json" class="hidden mt-2 bg-surfaceCard border border-borderDark rounded p-3 text-[10px] text-textPrimary font-mono overflow-x-auto whitespace-pre-wrap"></pre>`;
+      html += '<div class="flex flex-col gap-2 mt-3">';
+      if (allConfirmed) {
+        html += `<div class="border border-green-800 bg-[#0F2417] rounded p-2.5 text-[11px] text-green-300 font-bold">✓ All assignments confirmed — ready to generate code &amp; deploy.</div>
+          <div class="flex gap-2">
+            <button onclick="applyAnalysisToCanvas()" class="flex-1 py-2 bg-accentPurple text-white rounded hover:bg-opacity-90 font-bold text-xs">Apply to canvas</button>
+            <button onclick="toggleFullJson()" class="px-3 py-2 border border-textMuted text-textPrimary rounded hover:border-textPrimary font-bold text-xs">JSON</button>
+          </div>
+          <button id="program-codegen-btn" onclick="generateFlashCode()" class="w-full py-2.5 bg-accentTeal text-white rounded hover:bg-opacity-90 font-bold text-xs">Generate flash-ready code</button>`;
+      } else {
+        if (flagged > 0 && !atCap) {
+          html += `<button onclick="reanalyseWithCorrections()" class="w-full py-2.5 bg-accentPurple text-white rounded hover:bg-opacity-90 font-bold text-xs">Re-analyse with ${flagged} correction${flagged > 1 ? 's' : ''} →</button>`;
+        } else if (flagged > 0 && atCap) {
+          html += `<div class="border border-red-900 bg-[#2D161A] rounded p-2.5 text-[11px] text-red-300">Iteration limit (${c.maxIterations}) reached — no more AI re-routing. Resolve each flagged card manually: pick the correct device and click <b>Apply manually</b>.</div>`;
+        }
+        if (pending > 0) {
+          html += `<button onclick="confirmAllPending()" class="w-full py-2 border border-green-700 text-green-300 rounded hover:bg-green-900/30 font-bold text-xs">Confirm all ${pending} remaining as correct</button>`;
+        }
+        html += `<button onclick="toggleFullJson()" class="w-full py-2 border border-textMuted text-textPrimary rounded hover:border-textPrimary font-bold text-xs">View full JSON</button>`;
+      }
+      html += '<div id="program-codegen"></div>';
+      html += '<pre id="program-json" class="hidden mt-2 bg-surfaceCard border border-borderDark rounded p-3 text-[10px] text-textPrimary font-mono overflow-x-auto whitespace-pre-wrap"></pre>';
+      html += '</div>';
 
       results.innerHTML = html;
-      document.getElementById('program-json').textContent = JSON.stringify(parsed, null, 2);
-      if (programState.generatedFiles.length) renderGeneratedFiles();
+      document.getElementById('program-json').textContent = JSON.stringify(programState.lastResult, null, 2);
+      updateDeployGate(allConfirmed);
+      if (programState.generatedFiles.length && allConfirmed) renderGeneratedFiles();
+    }
+
+    function renderCorrectionCard(a, idx, state) {
+      const fn = escapeHtml(a.function || '—');
+      const tt = (a.task_type || '').toLowerCase();
+      const color = TASK_TYPE_COLORS[tt] || '#6B7A99';
+      const device = escapeHtml(a.device || 'UNASSIGNED');
+      const needs = (a.needs || []).map(n =>
+        `<span class="px-1.5 py-0.5 rounded bg-bgBase border border-borderDark text-[10px] font-mono text-textMuted">${escapeHtml(n)}</span>`).join(' ');
+      const reasoning = a.reasoning ? escapeHtml(a.reasoning) : '';
+
+      let border = 'border-borderDark', chip = '';
+      if (state === 'confirmed') { border = 'border-green-600'; chip = '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold text-white bg-green-700 uppercase">✓ confirmed</span>'; }
+      else if (state === 'flagged') { border = 'border-amber-600'; chip = '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold text-white bg-amber-700 uppercase">flagged</span>'; }
+
+      let card = `<div class="bg-surfaceCard border ${border} rounded-lg p-3 flex flex-col gap-1.5">
+        <div class="flex justify-between items-center gap-2">
+          <span class="font-mono font-bold text-textPrimary text-xs truncate">${fn}</span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${tt ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold text-white uppercase" style="background-color:${color}">${tt}</span>` : ''}
+            ${chip}
+          </div>
+        </div>
+        <div class="text-xs text-textMuted font-mono">→ <span class="text-textPrimary">${device}</span></div>
+        ${needs ? `<div class="flex flex-wrap gap-1">${needs}</div>` : ''}
+        ${reasoning ? `<div class="text-[11px] text-textMuted leading-snug line-clamp-2 cursor-pointer" onclick="this.classList.toggle('line-clamp-2')" title="Click to expand">Reason: ${reasoning}</div>` : ''}`;
+
+      if (state === 'pending') {
+        card += `<div class="flex gap-2 mt-1.5">
+          <button onclick="confirmAssignment(${idx})" class="flex-1 py-1.5 bg-green-700/80 text-white rounded hover:bg-green-700 font-bold text-[11px]">✓ Looks right</button>
+          <button onclick="flagAssignment(${idx})" class="flex-1 py-1.5 border border-red-700 text-red-300 rounded hover:bg-red-900/30 font-bold text-[11px]">✗ This is wrong</button>
+        </div>`;
+      } else if (state === 'confirmed') {
+        card += `<button onclick="unlockAssignment(${idx})" class="self-start mt-1 text-[10px] text-textMuted hover:text-textPrimary underline">unlock</button>`;
+      } else if (state === 'flagged') {
+        const f = programState.correction.flags[a.function];
+        card += `<div class="mt-2 border-t border-borderDark pt-2 flex flex-col gap-2">
+          <div class="flex flex-col gap-1">
+            <label class="text-[10px] font-bold text-textMuted uppercase tracking-wider">What's wrong?</label>
+            <select onchange="updateFlagField(${idx},'problemType',this.value)" class="bg-bgBase border border-borderDark rounded px-2 py-1.5 text-textPrimary text-xs outline-none focus:border-accentPurple appearance-none">
+              ${PROBLEM_TYPES.map(pt => `<option value="${pt[0]}" ${f.problemType === pt[0] ? 'selected' : ''}>${pt[1]}</option>`).join('')}
+            </select>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-[10px] font-bold text-textMuted uppercase tracking-wider">Correct device</label>
+            <select onchange="updateFlagField(${idx},'correctDevice',this.value)" class="bg-bgBase border border-borderDark rounded px-2 py-1.5 text-textPrimary text-xs outline-none focus:border-accentPurple appearance-none">
+              ${correctionDeviceOptions(f.correctDevice)}
+            </select>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-[10px] font-bold text-textMuted uppercase tracking-wider">Why (plain English)</label>
+            <textarea oninput="updateFlagField(${idx},'feedback',this.value)" rows="2" placeholder="e.g. The Pi has no ADC — move this to the ESP32" class="bg-bgBase border border-borderDark rounded px-2 py-1.5 text-textPrimary text-xs outline-none focus:border-accentPurple resize-none font-mono">${escapeHtml(f.feedback || '')}</textarea>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="applyManualOverride(${idx})" class="flex-1 py-1.5 border border-accentPurple text-accentPurple rounded hover:bg-accentPurple hover:text-white font-bold text-[11px]">Apply manually</button>
+            <button onclick="cancelFlag(${idx})" class="px-3 py-1.5 border border-textMuted text-textMuted rounded hover:text-textPrimary font-bold text-[11px]">Cancel</button>
+          </div>
+        </div>`;
+      }
+      card += '</div>';
+      return card;
+    }
+
+    function confirmAssignment(idx) { const c = programState.correction, fn = c.assignments[idx].function; delete c.flags[fn]; c.confirmed[fn] = true; renderCorrectionUI(); }
+    function unlockAssignment(idx) { const c = programState.correction, fn = c.assignments[idx].function; delete c.confirmed[fn]; renderCorrectionUI(); }
+    function flagAssignment(idx) {
+      const c = programState.correction, a = c.assignments[idx], fn = a.function;
+      delete c.confirmed[fn];
+      if (!c.flags[fn]) c.flags[fn] = { problemType: 'wrong_device', correctDevice: '', feedback: '' };
+      renderCorrectionUI();
+    }
+    function cancelFlag(idx) { const c = programState.correction, fn = c.assignments[idx].function; delete c.flags[fn]; renderCorrectionUI(); }
+    function updateFlagField(idx, field, val) {
+      // Store only — do NOT re-render, or the textarea/select loses focus mid-edit.
+      const c = programState.correction, fn = c.assignments[idx].function;
+      if (c.flags[fn]) c.flags[fn][field] = val;
+    }
+    function confirmAllPending() {
+      const c = programState.correction;
+      c.assignments.forEach(a => { if (!c.flags[a.function]) c.confirmed[a.function] = true; });
+      renderCorrectionUI();
+    }
+    function applyManualOverride(idx) {
+      const c = programState.correction, a = c.assignments[idx], fn = a.function, f = c.flags[fn] || {};
+      if (!f.correctDevice) { alert('Pick the correct device first, or use “Re-analyse with corrections” to let the AI decide.'); return; }
+      a.device = f.correctDevice;
+      a.reasoning = 'Manually set by user' + (f.feedback ? (': ' + f.feedback) : '') + '.';
+      delete c.flags[fn]; c.confirmed[fn] = true;
+      renderCorrectionUI();
+    }
+
+    async function reanalyseWithCorrections() {
+      const c = programState.correction;
+      const flaggedFns = Object.keys(c.flags);
+      if (!flaggedFns.length || c.iteration >= c.maxIterations) return;
+
+      // Feedback goes through the same injection screen as uploaded code.
+      for (const fn of flaggedFns) {
+        if (looksLikeInjection(c.flags[fn].feedback)) {
+          alert(`Your feedback for "${fn}" looks like a prompt-injection attempt. Edit it and try again.`);
+          return;
+        }
+      }
+
+      const results = document.getElementById('program-results');
+      results.innerHTML = `<div class="flex items-center gap-3 text-textMuted text-sm py-4">
+        <span class="inline-block w-4 h-4 border-2 border-textMuted border-t-accentPurple rounded-full animate-spin"></span>
+        <span>Re-routing ${flaggedFns.length} flagged function${flaggedFns.length > 1 ? 's' : ''} (iteration ${c.iteration + 1})…</span></div>`;
+
+      const corrections = {
+        iteration: c.iteration + 1,
+        previous: c.assignments.map(a => ({
+          function: a.function, device: a.device,
+          status: c.confirmed[a.function] ? 'CONFIRMED' : (c.flags[a.function] ? 'FLAGGED' : 'PENDING'),
+        })),
+        confirmed: c.assignments.filter(a => c.confirmed[a.function]).map(a => ({ function: a.function, device: a.device })),
+        flagged: flaggedFns.map(fn => ({
+          function: fn,
+          problem_type: c.flags[fn].problemType || '',
+          correct_device: c.flags[fn].correctDevice || '',
+          feedback: c.flags[fn].feedback || '',
+        })),
+      };
+
+      try {
+        const response = await apiFetch('/api/route-tasks', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ devices, workflow: buildProgramWorkflow(), llm_config: getLLMConfig(), corrections }),
+        });
+        if (!response.ok) {
+          let detail = `Server responded ${response.status}`;
+          try { const e = await response.json(); if (e.detail) detail = e.detail; } catch (_) {}
+          throw new Error(detail);
+        }
+        const parsed = await response.json();
+
+        // Post-validation: confirmed assignments are LOCKED. If the model changed
+        // one anyway, ignore its version and restore the locked state.
+        const byFn = {}; (parsed.assignments || []).forEach(x => { byFn[x.function] = x; });
+        const restored = [];
+        c.assignments.forEach(a => {
+          const fn = a.function, llm = byFn[fn];
+          if (c.confirmed[fn]) {
+            if (llm && llm.device !== a.device) restored.push(fn); // keep locked value
+          } else if (llm) {
+            a.device = llm.device; a.task_type = llm.task_type;
+            a.needs = llm.needs || a.needs; a.reasoning = llm.reasoning || a.reasoning;
+            a.warnings = llm.warnings || a.warnings;
+          }
+        });
+
+        c.history.push({ iteration: c.iteration, flagged: corrections.flagged });
+        c.iteration++;
+        c.flags = {}; // re-routed functions return to "pending" for the user to review
+        c.warnings = restored.length
+          ? [`Protected ${restored.length} confirmed assignment(s) the model tried to change: ${restored.join(', ')}`]
+          : [];
+        renderCorrectionUI();
+      } catch (err) {
+        c.warnings = ['Correction failed: ' + (err.message || 'unknown error')];
+        renderCorrectionUI();
+      }
+    }
+
+    // Deploy stays locked until every routing card is confirmed.
+    function updateDeployGate(ready) {
+      const btn = document.getElementById('deploy-btn');
+      if (!btn) return;
+      const gate = !!programState.correction && !ready;
+      btn.disabled = gate;
+      btn.classList.toggle('opacity-40', gate);
+      btn.classList.toggle('cursor-not-allowed', gate);
+      btn.title = gate ? 'Confirm all routing assignments before deploying' : '';
     }
 
     function toggleFullJson() {
@@ -1422,7 +1670,8 @@ ${notes.length ? notes.map(n => '  - ' + n).join('\n') : '  (none)'}`;
 
     // After review: re-render results so any reassignments are reflected.
     function afterConflictReview() {
-      if (programState.lastResult) renderAnalyseResults(programState.lastResult, []);
+      if (programState.correction) renderCorrectionUI();
+      else if (programState.lastResult) startCorrectionSession(programState.lastResult, []);
     }
 
     // ---------- FLASH-READY CODE GENERATION ----------
