@@ -188,6 +188,7 @@
           <!-- SSH credentials (desktop app only) — for Pi / Linux deploy -->
           <div id="config-ssh-wrap" class="flex-col gap-1.5 mt-2 hidden">
             <label class="text-[10px] font-bold text-textMuted uppercase tracking-wider">SSH Login (Pi / Linux)</label>
+            <button onclick="startAddPiWizard(selectedId)" class="w-full py-2 mb-1 bg-accentTeal/15 border border-accentTeal text-accentTeal rounded hover:bg-accentTeal hover:text-white transition-colors font-bold text-xs flex items-center justify-center gap-1.5">✨ Set up this Pi automatically</button>
             <input type="text" id="config-ssh-user" oninput="updateDeviceField('sshUser', this.value)" placeholder="username (e.g. pi)" class="bg-surfaceCard border border-borderDark rounded px-3 py-2 text-textPrimary outline-none focus:border-accentPurple w-full font-mono text-sm" />
             <input type="password" id="config-ssh-pass" oninput="updateDeviceField('sshPass', this.value)" placeholder="password" class="bg-surfaceCard border border-borderDark rounded px-3 py-2 text-textPrimary outline-none focus:border-accentPurple w-full font-mono text-sm" />
           </div>
@@ -312,6 +313,30 @@
       <div class="p-3 border-t border-borderDark flex justify-end">
         <button onclick="closeModal('flash-modal')" class="px-4 py-1.5 border border-textMuted text-textPrimary rounded hover:border-textPrimary transition-colors text-sm font-bold">Close</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Deploy Wizard (guided Pi / Linux deploy) -->
+  <div id="deploy-wizard" class="hidden fixed inset-0 z-[75] flex items-center justify-center">
+    <div class="absolute inset-0 bg-black/70"></div>
+    <div class="relative bg-bgBase border border-borderDark rounded-lg w-[560px] max-w-[94vw] flex flex-col max-h-[88vh]">
+      <div class="p-4 border-b border-borderDark flex justify-between items-center shrink-0">
+        <h2 id="dw-title" class="text-base font-bold text-textPrimary">Deploy to your Pi</h2>
+        <button onclick="closeDeployWizard()" class="text-textMuted hover:text-textPrimary text-xl leading-none">&times;</button>
+      </div>
+      <div id="dw-body" class="p-5 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- Add-Pi Wizard (guided Raspberry Pi onboarding) -->
+  <div id="add-pi-wizard" class="hidden fixed inset-0 z-[75] flex items-center justify-center">
+    <div class="absolute inset-0 bg-black/70"></div>
+    <div class="relative bg-bgBase border border-borderDark rounded-lg w-[520px] max-w-[94vw] flex flex-col max-h-[88vh]">
+      <div class="p-4 border-b border-borderDark flex justify-between items-center shrink-0">
+        <h2 id="api-title" class="text-base font-bold text-textPrimary">Set up your Raspberry Pi</h2>
+        <button onclick="closeAddPiWizard()" class="text-textMuted hover:text-textPrimary text-xl leading-none">&times;</button>
+      </div>
+      <div id="api-body" class="p-5 overflow-y-auto"></div>
     </div>
   </div>
 
@@ -1781,6 +1806,9 @@ ${notes.length ? notes.map(n => '  - ' + n).join('\n') : '  (none)'}`;
         || Object.keys(devices).find(k => devices[k].type === f.device_id);
       const dev = id ? devices[id] : null;
       if (id) selectedId = id;
+      // Pi / Linux nodes always get the guided Deploy wizard (a live preview in the
+      // browser, a real deploy in the desktop app).
+      if (dev && isPiLinuxSsh(dev)) { startDeployWizard(dev, f); return; }
       if (IS_ELECTRON) {
         if (!dev) { alert(`Add ${f.device_label || f.device_id} to the canvas to configure its port/host before flashing.`); return; }
         runFlash(dev, f);
@@ -1820,19 +1848,9 @@ ${notes.length ? notes.map(n => '  - ' + n).join('\n') : '  (none)'}`;
 
     // Build the job payload the main process needs and invoke the native flasher.
     async function runFlash(dev, file) {
-      const t = deviceTypes[dev.type] || {};
-      const job = {
-        deviceId: dev.id,
-        deviceType: dev.type,
-        family: t.family,
-        target: file.target,
-        method: dev.flashMethod || 'USB Serial',
-        port: dev.port || '',
-        host: dev.host || '',
-        ssh: { username: dev.sshUser || '', password: dev.sshPass || '', port: 22 },
-        filename: file.filename,
-        code: file.code
-      };
+      // Pi / Linux SSH deploys get the guided wizard; MCUs use the raw console.
+      if (isPiLinuxSsh(dev)) { startDeployWizard(dev, file); return; }
+      const job = buildFlashJob(dev, file);
       openFlashConsole(`Flashing ${file.filename} → ${dev.name}`);
       const res = await window.meshforge.flashDevice(job);
       appendFlashLog(res && res.ok ? '\n✓ Done.\n' : `\n✗ Failed: ${(res && res.error) || 'unknown error'}\n`);
@@ -1853,6 +1871,357 @@ ${notes.length ? notes.map(n => '  - ' + n).join('\n') : '  (none)'}`;
       if (!el) return;
       el.textContent += line;
       el.scrollTop = el.scrollHeight;
+    }
+
+    // ============================================================
+    // DEPLOY WIZARD — guided, plain-English deploy for Pi / Linux nodes.
+    // Screen 1 previews exactly what will change (nothing happens yet), screen 2
+    // shows live ticking checkmarks, screen 3 confirms success and answers the
+    // beginner's real question: "can I unplug my laptop now?"
+    // ============================================================
+
+    let deployWizard = null;
+    const dwDelay = (ms) => new Promise(r => setTimeout(r, ms));
+
+    function buildFlashJob(dev, file) {
+      const t = deviceTypes[dev.type] || {};
+      return {
+        deviceId: dev.id, deviceType: dev.type, family: t.family,
+        target: file.target, method: dev.flashMethod || 'USB Serial',
+        port: dev.port || '', host: dev.host || '',
+        ssh: { username: dev.sshUser || '', password: dev.sshPass || '', port: 22 },
+        filename: file.filename, code: file.code,
+      };
+    }
+
+    function isPiLinuxSsh(dev) {
+      const t = deviceTypes[dev.type] || {};
+      return (t.family === 'RPi' || t.family === 'Linux') && !dev.type.startsWith('rpi_pico');
+    }
+
+    function startDeployWizard(dev, file) {
+      deployWizard = { dev, file, job: buildFlashJob(dev, file), rawlog: '', steps: null, result: null };
+      openModal('deploy-wizard');
+      renderDeployPreview();
+    }
+
+    function closeDeployWizard() {
+      window.__wizardLog = null;
+      closeModal('deploy-wizard');
+    }
+
+    function dwPlanRow(n, title, sub) {
+      return `<div class="flex gap-3 items-start">
+        <span class="w-5 h-5 rounded-full bg-bgBase border border-borderDark text-[10px] font-bold text-textMuted flex items-center justify-center shrink-0 mt-0.5">${n}</span>
+        <div><div class="text-xs font-bold text-textPrimary">${title}</div><div class="text-[11px] text-textMuted">${sub}</div></div>
+      </div>`;
+    }
+
+    function renderDeployPreview() {
+      const { dev, file } = deployWizard;
+      const host = escapeHtml(dev.host || '(set the Pi’s address first)');
+      const user = escapeHtml(dev.sshUser || 'pi');
+      const fn = escapeHtml(file.filename);
+      const svc = 'meshforge-' + (dev.id || 'app').replace(/[^a-zA-Z0-9_-]/g, '');
+      document.getElementById('dw-title').textContent = 'Deploy to ' + dev.name;
+      document.getElementById('dw-body').innerHTML = `
+        <p class="text-sm text-textPrimary mb-1">Here's <b>exactly</b> what MeshForge will do on your Pi. Nothing changes until you press <b>Deploy</b>.</p>
+        <p class="text-xs text-textMuted mb-3 font-mono">${user}@${host}</p>
+        <div class="flex flex-col gap-2 mb-4">
+          ${dwPlanRow('1', 'Copy your program', 'to /home/' + user + '/' + fn)}
+          ${dwPlanRow('2', 'Back up the current version first', 'saved as ' + fn + '.bak — so you can undo')}
+          ${dwPlanRow('3', 'Install an auto-start service', '“' + svc + '” runs it on boot and restarts it if it crashes')}
+          ${dwPlanRow('4', 'Start it now', 'your program begins running immediately')}
+        </div>
+        <div class="border border-borderDark bg-surfaceCard rounded p-2.5 text-[11px] text-textMuted mb-4">✓ Nothing else on your Pi is touched — your other files, settings, and programs stay exactly as they are.</div>
+        <div class="flex gap-2">
+          <button onclick="closeDeployWizard()" class="flex-1 py-2.5 border border-textMuted text-textPrimary rounded hover:border-textPrimary font-bold text-sm">Cancel</button>
+          <button onclick="runDeployFromWizard()" class="flex-1 py-2.5 bg-accentTeal text-white rounded hover:bg-opacity-90 font-bold text-sm">Deploy now →</button>
+        </div>`;
+    }
+
+    function renderDeployProgress() {
+      const steps = deployWizard.steps || [];
+      document.getElementById('dw-title').textContent = 'Deploying to ' + deployWizard.dev.name;
+      const rows = steps.map(s => `
+        <div class="flex items-center gap-3">
+          <span class="w-5 h-5 flex items-center justify-center shrink-0">
+            ${s.done
+              ? '<span class="text-accentTeal text-sm">✓</span>'
+              : '<span class="inline-block w-3.5 h-3.5 border-2 border-borderDark border-t-accentTeal rounded-full animate-spin"></span>'}
+          </span>
+          <span class="text-sm ${s.done ? 'text-textPrimary' : 'text-textMuted'}">${s.label}${s.done ? '' : '…'}</span>
+        </div>`).join('');
+      document.getElementById('dw-body').innerHTML = `
+        <div class="flex flex-col gap-3 mb-4">${rows}</div>
+        <div class="border border-amber-900/50 bg-[#241D10] rounded p-2.5 text-[11px] text-amber-300 mb-3">⏳ First-time setup can take a minute or two while your Pi downloads what it needs. That's normal — later deploys are much faster.</div>
+        <details class="text-[11px]"><summary class="text-textMuted cursor-pointer">Show technical log</summary>
+          <pre id="dw-rawlog" class="mt-2 bg-black/40 rounded p-2 max-h-40 overflow-y-auto text-[10px] text-textMuted font-mono whitespace-pre-wrap"></pre>
+        </details>`;
+      const raw = document.getElementById('dw-rawlog');
+      if (raw) { raw.textContent = deployWizard.rawlog; raw.scrollTop = raw.scrollHeight; }
+    }
+
+    function deployWizardOnLog(line) {
+      deployWizard.rawlog += line;
+      const steps = deployWizard.steps; if (!steps) return;
+      const mark = (k) => { const s = steps.find(x => x.key === k); if (s) s.done = true; };
+      const markUpTo = (k) => { for (const s of steps) { s.done = true; if (s.key === k) break; } };
+      if (/connected to/i.test(line)) mark('connect');
+      if (/backed up|no existing file/i.test(line)) markUpTo('backup');
+      if (deployWizard.file && line.indexOf(deployWizard.file.filename) !== -1 && /uploaded/i.test(line)) markUpTo('copy');
+      if (/installing \+ starting service/i.test(line)) markUpTo('install');
+      if (/deploy complete/i.test(line)) steps.forEach(s => s.done = true);
+      renderDeployProgress();
+    }
+
+    async function runDeployFromWizard() {
+      deployWizard.rawlog = '';
+      deployWizard.steps = [
+        { key: 'connect', label: 'Connecting to your Pi', done: false },
+        { key: 'backup',  label: 'Backing up the current version', done: false },
+        { key: 'copy',    label: 'Copying your program over', done: false },
+        { key: 'install', label: 'Setting it up to start automatically', done: false },
+        { key: 'start',   label: 'Starting it up', done: false },
+      ];
+      renderDeployProgress();
+
+      let res;
+      if (IS_ELECTRON && window.meshforge && window.meshforge.flashDevice) {
+        window.__wizardLog = deployWizardOnLog;
+        try { res = await window.meshforge.flashDevice(deployWizard.job); }
+        catch (e) { res = { ok: false, error: e.message }; }
+        window.__wizardLog = null;
+      } else {
+        // Browser demo: tick through the steps so beginners can preview the flow.
+        for (const s of deployWizard.steps) { await dwDelay(550); s.done = true; renderDeployProgress(); }
+        res = { ok: true, simulated: true };
+      }
+
+      if (res && res.ok) deployWizard.steps.forEach(s => s.done = true);
+      deployWizard.result = res;
+      renderDeployResult(res);
+    }
+
+    function renderDeployResult(res) {
+      const { dev, file } = deployWizard;
+      document.getElementById('dw-title').textContent = res && res.ok ? 'Deployed ✓' : 'Deploy didn’t finish';
+      if (res && res.ok) {
+        document.getElementById('dw-body').innerHTML = `
+          <div class="flex flex-col items-center text-center gap-2 mb-4">
+            <div class="w-12 h-12 rounded-full bg-green-700/20 border border-green-600 flex items-center justify-center text-2xl text-green-400">✓</div>
+            <div class="text-base font-bold text-textPrimary">${escapeHtml(dev.name)} is running your program</div>
+          </div>
+          <div class="border border-green-800 bg-[#0F2417] rounded p-3 text-xs text-green-200 mb-3 flex gap-2">
+            <span>🔌</span><div><b>You can unplug your laptop now.</b> The Pi keeps running on its own, and it'll automatically restart your program if it reboots or crashes.</div>
+          </div>
+          <div class="text-[11px] text-textMuted mb-4">Made a mistake? The previous version is saved at <span class="font-mono text-textPrimary">/home/${escapeHtml(dev.sshUser || 'pi')}/${escapeHtml(file.filename)}.bak</span>. ${res.simulated ? '<span class="text-amber-400">(Demo — run the desktop app to deploy for real.)</span>' : ''}</div>
+          <button onclick="closeDeployWizard()" class="w-full py-2.5 bg-accentTeal text-white rounded hover:bg-opacity-90 font-bold text-sm">Done</button>`;
+      } else {
+        document.getElementById('dw-body').innerHTML = `
+          <div class="flex flex-col items-center text-center gap-2 mb-3">
+            <div class="w-12 h-12 rounded-full bg-red-700/20 border border-red-600 flex items-center justify-center text-2xl text-red-400">!</div>
+            <div class="text-base font-bold text-textPrimary">Couldn't finish deploying</div>
+          </div>
+          <div class="border border-red-900 bg-[#2D161A] rounded p-3 text-xs text-red-300 font-mono mb-3 whitespace-pre-wrap">${escapeHtml((res && res.error) || 'Unknown error')}</div>
+          <div class="border border-borderDark bg-surfaceCard rounded p-2.5 text-[11px] text-textMuted mb-4">Your Pi wasn't left half-changed — the auto-start service only switches over once every step succeeds. Fix the issue above and try again.</div>
+          <div class="flex gap-2">
+            <button onclick="closeDeployWizard()" class="flex-1 py-2.5 border border-textMuted text-textPrimary rounded hover:border-textPrimary font-bold text-sm">Close</button>
+            <button onclick="renderDeployPreview()" class="flex-1 py-2.5 bg-accentTeal text-white rounded hover:bg-opacity-90 font-bold text-sm">Try again</button>
+          </div>`;
+      }
+    }
+
+    // ============================================================
+    // ADD-PI WIZARD — zero-jargon onboarding for a Raspberry Pi.
+    // SD-card check → auto-find on the network → password once → background
+    // setup checklist. Every technical question is answered for the user instead
+    // of being asked: it scans instead of asking for an IP, detects Python instead
+    // of asking if it's installed, installs a key instead of asking about SSH.
+    // ============================================================
+
+    let addPiWizard = null;
+
+    // Native calls in the desktop app; friendly simulation in the browser so the
+    // flow is fully previewable without hardware.
+    async function apiScan() {
+      if (IS_ELECTRON && window.meshforge.scanNetwork) return window.meshforge.scanNetwork();
+      await dwDelay(1200);
+      return { ok: true, candidates: [
+        { ip: '192.168.1.50', hostname: 'raspberrypi.local', source: 'mdns' },
+        { ip: '192.168.1.77', hostname: '', source: 'scan' },
+      ] };
+    }
+    async function apiSetup(creds) {
+      if (IS_ELECTRON && window.meshforge.setupPi) return window.meshforge.setupPi(creds);
+      await dwDelay(300);
+      return { ok: true, keyInstalled: true, steps: [
+        { label: 'Connected to your Pi', ok: true, detail: creds.username + '@' + creds.host },
+        { label: 'Set up password-free login', ok: true, detail: 'SSH key installed — you won’t need the password again' },
+        { label: 'Checked Python 3 is installed', ok: true, detail: 'Python 3.11.2' },
+        { label: 'Created the MeshForge folder', ok: true, detail: '~/meshforge' },
+      ] };
+    }
+
+    function startAddPiWizard(deviceId) {
+      const dev = devices[deviceId];
+      if (!dev) return;
+      addPiWizard = { deviceId, step: 'sd', candidates: [], scanning: false,
+        username: dev.sshUser || 'pi', password: dev.sshPass || '', host: dev.host || '',
+        setupSteps: null, revealing: false, result: null };
+      openModal('add-pi-wizard');
+      renderAddPiStep();
+    }
+    function closeAddPiWizard() { closeModal('add-pi-wizard'); }
+
+    function addPiSdAnswer(ready) {
+      addPiWizard.step = ready ? 'scan' : 'sdhelp';
+      renderAddPiStep();
+      if (ready) runAddPiScan();
+    }
+    async function runAddPiScan() {
+      const w = addPiWizard;
+      w.scanning = true; w.candidates = []; renderAddPiStep();
+      const res = await apiScan();
+      w.scanning = false; w.candidates = (res && res.candidates) || [];
+      renderAddPiStep();
+    }
+    function addPiPick(ip) { addPiWizard.host = ip; addPiWizard.step = 'password'; renderAddPiStep(); }
+    function addPiManual() {
+      const ip = (document.getElementById('api-manual-ip').value || '').trim();
+      if (!ip) { alert('Type your Pi’s IP address or hostname first.'); return; }
+      addPiPick(ip);
+    }
+    async function addPiRunSetup() {
+      const w = addPiWizard;
+      w.username = (document.getElementById('api-user').value || 'pi').trim();
+      w.password = document.getElementById('api-pass').value;
+      if (!w.password) { alert('Enter your Pi’s password — it’s used once to set up the secure key.'); return; }
+      w.step = 'verify'; w.setupSteps = []; w.revealing = true; w.result = null; renderAddPiStep();
+      const res = await apiSetup({ host: w.host, username: w.username, password: w.password });
+      for (const s of (res.steps || [])) { w.setupSteps.push(s); renderAddPiStep(); await dwDelay(350); }
+      w.revealing = false; w.result = res; renderAddPiStep();
+    }
+    function addPiFinish() {
+      const w = addPiWizard, dev = devices[w.deviceId];
+      if (dev) {
+        dev.host = w.host;
+        dev.sshUser = w.username;
+        dev.sshPass = w.password; // kept as a fallback; key login is now primary
+        dev.flashMethod = 'SSH';
+      }
+      closeAddPiWizard();
+      if (typeof selectDevice === 'function') selectDevice(w.deviceId);
+      renderCanvas();
+    }
+
+    function renderAddPiStep() {
+      const w = addPiWizard;
+      const title = document.getElementById('api-title');
+      const body = document.getElementById('api-body');
+
+      if (w.step === 'sd') {
+        title.textContent = 'Set up your Raspberry Pi';
+        body.innerHTML = `
+          <p class="text-sm text-textPrimary mb-3">First — is your Pi powered on, with Raspberry Pi OS on its SD card and connected to this network?</p>
+          <div class="flex flex-col gap-2">
+            <button onclick="addPiSdAnswer(true)" class="w-full text-left p-3 rounded border border-borderDark bg-surfaceCard hover:border-accentTeal transition-colors">
+              <div class="text-sm font-bold text-textPrimary">Yes — it's on and on my network</div>
+              <div class="text-[11px] text-textMuted">Great, let's find it automatically.</div>
+            </button>
+            <button onclick="addPiSdAnswer(false)" class="w-full text-left p-3 rounded border border-borderDark bg-surfaceCard hover:border-accentTeal transition-colors">
+              <div class="text-sm font-bold text-textPrimary">Not yet / I'm not sure</div>
+              <div class="text-[11px] text-textMuted">We'll show you how to get it ready first.</div>
+            </button>
+          </div>`;
+      } else if (w.step === 'sdhelp') {
+        title.textContent = 'Get your Pi ready';
+        body.innerHTML = `
+          <p class="text-sm text-textPrimary mb-2">A few one-time steps on a computer with an SD-card slot:</p>
+          <ol class="text-xs text-textMuted flex flex-col gap-1.5 mb-3 list-decimal ml-4">
+            <li>Install <span class="text-textPrimary font-bold">Raspberry Pi Imager</span> (raspberrypi.com/software).</li>
+            <li>Choose Raspberry Pi OS and your SD card.</li>
+            <li>In its settings (gear icon): set a <b>username + password</b> and <b>enable SSH</b>, and add your Wi-Fi.</li>
+            <li>Write it, put the card in the Pi, and power it on — same network as this computer.</li>
+          </ol>
+          <div class="flex gap-2">
+            <button onclick="addPiWizard.step='sd';renderAddPiStep()" class="flex-1 py-2.5 border border-textMuted text-textPrimary rounded hover:border-textPrimary font-bold text-sm">Back</button>
+            <button onclick="addPiSdAnswer(true)" class="flex-1 py-2.5 bg-accentTeal text-white rounded hover:bg-opacity-90 font-bold text-sm">Done — find my Pi →</button>
+          </div>`;
+      } else if (w.step === 'scan') {
+        title.textContent = 'Finding your Pi';
+        if (w.scanning) {
+          body.innerHTML = `
+            <div class="flex items-center gap-3 text-textMuted text-sm py-6 justify-center">
+              <span class="inline-block w-5 h-5 border-2 border-borderDark border-t-accentTeal rounded-full animate-spin"></span>
+              <span>Looking for your Pi on the network… this takes a few seconds.</span>
+            </div>`;
+        } else {
+          let list = '';
+          if (w.candidates.length) {
+            list = `<p class="text-sm text-textPrimary mb-2">Found these on your network — pick your Pi:</p>
+              <div class="flex flex-col gap-2 mb-3">` +
+              w.candidates.map(c => {
+                const looksPi = /(rasp|pi)/i.test(c.hostname || '');
+                return `<button onclick="addPiPick('${escapeHtml(c.ip)}')" class="w-full text-left p-2.5 rounded border ${looksPi ? 'border-accentTeal' : 'border-borderDark'} bg-surfaceCard hover:border-accentTeal transition-colors flex items-center justify-between gap-2">
+                  <div><div class="text-sm font-bold text-textPrimary font-mono">${escapeHtml(c.hostname || c.ip)}</div>
+                  <div class="text-[10px] text-textMuted font-mono">${escapeHtml(c.ip)}</div></div>
+                  ${looksPi ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold text-white bg-accentTeal shrink-0">looks like a Pi</span>' : `<span class="text-[10px] text-textMuted shrink-0">${escapeHtml(c.source)}</span>`}
+                </button>`;
+              }).join('') + `</div>`;
+          } else {
+            list = `<div class="border border-borderDark bg-surfaceCard rounded p-2.5 text-[11px] text-textMuted mb-3">Couldn't find it automatically. Make sure the Pi is powered on and on the same network — or type its address below.</div>`;
+          }
+          body.innerHTML = list + `
+            <div class="flex flex-col gap-1 mb-3">
+              <label class="text-[10px] font-bold text-textMuted uppercase tracking-wider">Or enter the address yourself</label>
+              <div class="flex gap-2">
+                <input id="api-manual-ip" placeholder="192.168.1.50 or raspberrypi.local" class="flex-1 bg-bgBase border border-borderDark rounded px-2 py-1.5 text-textPrimary text-xs font-mono outline-none focus:border-accentPurple" />
+                <button onclick="addPiManual()" class="px-3 py-1.5 border border-accentPurple text-accentPurple rounded hover:bg-accentPurple hover:text-white font-bold text-xs">Use this</button>
+              </div>
+            </div>
+            <button onclick="runAddPiScan()" class="w-full py-2 border border-textMuted text-textPrimary rounded hover:border-textPrimary font-bold text-xs">Scan again</button>`;
+        }
+      } else if (w.step === 'password') {
+        title.textContent = 'Connect to your Pi';
+        body.innerHTML = `
+          <p class="text-sm text-textPrimary mb-1">Connecting to <span class="font-mono text-textPrimary">${escapeHtml(w.host)}</span>.</p>
+          <p class="text-xs text-textMuted mb-3">Enter your Pi's login — <b>one password, then never again.</b></p>
+          <div class="flex flex-col gap-2 mb-3">
+            <div class="flex flex-col gap-1">
+              <label class="text-[10px] font-bold text-textMuted uppercase tracking-wider">Username</label>
+              <input id="api-user" value="${escapeHtml(w.username)}" class="bg-bgBase border border-borderDark rounded px-2 py-1.5 text-textPrimary text-xs font-mono outline-none focus:border-accentPurple" />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="text-[10px] font-bold text-textMuted uppercase tracking-wider">Password</label>
+              <input id="api-pass" type="password" value="${escapeHtml(w.password)}" placeholder="your Pi's password" class="bg-bgBase border border-borderDark rounded px-2 py-1.5 text-textPrimary text-xs font-mono outline-none focus:border-accentPurple" />
+            </div>
+          </div>
+          <div class="border border-borderDark bg-surfaceCard rounded p-2.5 text-[11px] text-textMuted mb-4">🔒 MeshForge uses this once to install a secure key on your Pi. After that, deploys are password-free.</div>
+          <div class="flex gap-2">
+            <button onclick="addPiWizard.step='scan';renderAddPiStep()" class="flex-1 py-2.5 border border-textMuted text-textPrimary rounded hover:border-textPrimary font-bold text-sm">Back</button>
+            <button onclick="addPiRunSetup()" class="flex-1 py-2.5 bg-accentTeal text-white rounded hover:bg-opacity-90 font-bold text-sm">Connect &amp; set up →</button>
+          </div>`;
+      } else if (w.step === 'verify') {
+        title.textContent = 'Setting up your Pi';
+        const steps = w.setupSteps || [];
+        const rows = steps.map(s => `
+          <div class="flex items-start gap-3">
+            <span class="w-5 h-5 flex items-center justify-center shrink-0 mt-0.5">${s.ok ? '<span class="text-accentTeal text-sm">✓</span>' : '<span class="text-red-400 text-sm">✗</span>'}</span>
+            <div><div class="text-sm ${s.ok ? 'text-textPrimary' : 'text-red-300'}">${escapeHtml(s.label)}</div>${s.detail ? `<div class="text-[10px] text-textMuted font-mono">${escapeHtml(s.detail)}</div>` : ''}</div>
+          </div>`).join('');
+        let tail = '';
+        if (w.revealing) {
+          tail = `<div class="flex items-center gap-3 text-textMuted text-xs mt-1"><span class="inline-block w-3.5 h-3.5 border-2 border-borderDark border-t-accentTeal rounded-full animate-spin"></span><span>Working…</span></div>`;
+        } else if (w.result && w.result.ok) {
+          tail = `<div class="border border-green-800 bg-[#0F2417] rounded p-3 text-xs text-green-200 mt-3 mb-3">🎉 Your Pi is ready and on the canvas. Future deploys won't ask for a password.</div>
+            <button onclick="addPiFinish()" class="w-full py-2.5 bg-accentTeal text-white rounded hover:bg-opacity-90 font-bold text-sm">Add Pi to canvas</button>`;
+        } else if (w.result) {
+          tail = `<div class="border border-red-900 bg-[#2D161A] rounded p-2.5 text-[11px] text-red-300 mt-3 mb-3">Couldn't finish setup. Check the password and that SSH is enabled on the Pi, then try again.</div>
+            <button onclick="addPiWizard.step='password';renderAddPiStep()" class="w-full py-2.5 bg-accentTeal text-white rounded hover:bg-opacity-90 font-bold text-sm">Back</button>`;
+        }
+        body.innerHTML = `<div class="flex flex-col gap-3">${rows}</div>${tail}`;
+      }
     }
 
     // Show/hide the serial-port picker (MCUs) vs SSH fields (Pi/Linux) per device.
@@ -1892,7 +2261,7 @@ ${notes.length ? notes.map(n => '  - ' + n).join('\n') : '  (none)'}`;
 
     // Stream native logs into the flash console.
     if (IS_ELECTRON && window.meshforge.onLog) {
-      window.meshforge.onLog((line) => appendFlashLog(line));
+      window.meshforge.onLog((line) => { appendFlashLog(line); if (window.__wizardLog) window.__wizardLog(line); });
       refreshSerialPorts();
     }
 

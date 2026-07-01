@@ -74,6 +74,12 @@ function flash(job, log) {
     const conn = new Client();
     conn.on('ready', async () => {
       log(`[pi] connected to ${user}@${host}`);
+
+      // Back up any existing deployment first so the user can roll back.
+      await execSSH(conn,
+        `if [ -f ${remotePath} ]; then cp -f ${remotePath} ${remotePath}.bak && echo "[pi] backed up existing ${filename} -> ${filename}.bak"; else echo "[pi] no existing file to back up"; fi`,
+        log);
+
       let r = await putFile(conn, job.code || '', remotePath, log);
       if (!r.ok) { conn.end(); return resolve(r); }
 

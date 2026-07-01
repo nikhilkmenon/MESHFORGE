@@ -16,6 +16,13 @@ contextBridge.exposeInMainWorld('meshforge', {
   // Flash one device. `job` is described in main.js; resolves to { ok, error? }.
   flashDevice: (job) => ipcRenderer.invoke('meshforge:flashDevice', job),
 
+  // Add-Pi wizard: discover Pis on the LAN → { ok, candidates:[{ip, hostname, source}] }.
+  scanNetwork: () => ipcRenderer.invoke('meshforge:scanNetwork'),
+
+  // Add-Pi wizard: test SSH, install a key, verify Python, create the folder.
+  // `creds` = { host, username, password } → { ok, steps:[{label, ok, detail}], keyInstalled }.
+  setupPi: (creds) => ipcRenderer.invoke('meshforge:setupPi', creds),
+
   // Subscribe to streamed flash/backend logs. Returns an unsubscribe fn.
   onLog: (cb) => {
     const handler = (_evt, line) => cb(line);
