@@ -23,6 +23,41 @@ function resolveTools() {
   return { arduinoCliBin: pick('arduino-cli'), esphomeBin: pick('esphome'), mpremoteBin: pick('mpremote') };
 }
 
+// --- Shared SSH helpers -----------------------------------------------------
+// Build connect options that offer password + local keys + agent + keyboard-
+// interactive, so we authenticate against whatever method the Pi's sshd accepts.
+function sshConnectOpts({ host, username, password, port = 22, readyTimeout = 15000 }) {
+  const opts = { host, port, username, readyTimeout, tryKeyboard: true };
+  if (password) opts.password = password;
+  const keys = [];
+  const dir = path.join(os.homedir(), '.ssh');
+  for (const n of ['id_ed25519', 'id_rsa', 'id_ecdsa']) {
+    const p = path.join(dir, n);
+    try { if (fs.existsSync(p)) keys.push(fs.readFileSync(p)); } catch (_) {}
+  }
+  if (keys.length) opts.privateKey = keys;
+  if (process.env.SSH_AUTH_SOCK) opts.agent = process.env.SSH_AUTH_SOCK;
+  return opts;
+}
+
+// Answer keyboard-interactive prompts with the password. Many Raspberry Pi OS
+// sshd configs only offer keyboard-interactive (not the plain `password` method),
+// which is what causes "All configured authentication methods failed".
+function attachKeyboardInteractive(conn, password) {
+  conn.on('keyboard-interactive', (_name, _instr, _lang, prompts, finish) => {
+    finish(prompts.map(() => password || ''));
+  });
+}
+
+// Single-quote a value for safe use inside a remote shell command.
+function shq(s) {
+  return `'${String(s == null ? '' : s).replace(/'/g, `'\\''`)}'`;
+}
+
+// Service names / usernames are interpolated into remote commands — reject anything
+// that isn't a plain identifier so it can't smuggle in shell metacharacters.
+const SAFE_NAME = /^[A-Za-z0-9._-]+$/;
+
 let mainWindow = null;
 let backendPort = null;
 
@@ -264,6 +299,219 @@ ipcMain.handle('meshforge:setupPi', async (_evt, creds) => {
       steps.push({ label: 'Connected to your Pi', ok: false, detail: e.message });
       resolve({ ok: false, steps, keyInstalled: false });
     });
-    conn.connect({ host, port: 22, username, password, readyTimeout: 15000 });
+    attachKeyboardInteractive(conn, password);
+    conn.connect(sshConnectOpts({ host, username, password }));
+  });
+});
+
+let activeLogConn = null;
+
+ipcMain.handle('meshforge:stopPiLogs', () => {
+  if (activeLogConn) {
+    activeLogConn.end();
+    activeLogConn = null;
+  }
+});
+
+// Send MQTT message via SSH and Docker Exec
+ipcMain.handle('meshforge:sendMqttMessage', async (_evt, creds) => {
+  const { host, username, password, serviceName, topic, message } = creds || {};
+  if (!host || !username || !serviceName || !topic || !message) return { ok: false, error: 'Missing details' };
+  if (!SAFE_NAME.test(serviceName)) return { ok: false, error: 'Invalid service name' };
+
+  const { Client } = require('ssh2');
+  const conn = new Client();
+
+  return await new Promise((resolve) => {
+    conn.on('ready', () => {
+      // Run everything under ONE sudo shell (password piped once) and pass the
+      // service/topic/message as positional args so they can't inject shell code.
+      const script = 'CID=$(docker ps -q -f name="${1}_mqtt" | head -n1); ' +
+        '[ -n "$CID" ] && docker exec "$CID" mosquitto_pub -t "$2" -m "$3" || echo "mqtt container not running"';
+      const execCmd = `sudo -S -p '' sh -c ${shq(script)} mqtt ${shq(serviceName)} ${shq(topic)} ${shq(message)}`;
+      conn.exec(execCmd, (err, stream) => {
+        if (err) {
+          conn.end();
+          return resolve({ ok: false, error: err.message });
+        }
+        if (password) stream.write(password + '\n');
+
+        let out = '';
+        stream.on('data', d => out += d.toString());
+        stream.stderr.on('data', d => out += d.toString());
+        stream.on('close', (code) => {
+          conn.end();
+          if (code !== 0 || /not running/.test(out)) return resolve({ ok: false, error: `Command failed: ${out.trim() || 'exit ' + code}` });
+          resolve({ ok: true });
+        });
+      });
+    });
+    conn.on('error', (e) => resolve({ ok: false, error: e.message }));
+    attachKeyboardInteractive(conn, password);
+    conn.connect(sshConnectOpts({ host, username, password, readyTimeout: 10000 }));
+  });
+});
+
+ipcMain.handle('meshforge:viewPiLogs', async (_evt, creds) => {
+  const { host, username, password, serviceName, isSwarm } = creds || {};
+  if (!host || !username || !serviceName) return { ok: false, error: 'Missing details' };
+  if (!SAFE_NAME.test(serviceName)) return { ok: false, error: 'Invalid service name' };
+
+  if (activeLogConn) {
+    activeLogConn.end();
+    activeLogConn = null;
+  }
+
+  const { Client } = require('ssh2');
+  const conn = new Client();
+  activeLogConn = conn;
+
+  return await new Promise((resolve) => {
+    conn.on('ready', () => {
+      const logCmd = isSwarm 
+        ? `sudo -S -p '' docker service logs -f ${serviceName}_compute`
+        : `sudo -S -p '' journalctl -u ${serviceName} -f`;
+        
+      conn.exec(logCmd, (err, stream) => {
+        if (err) {
+          sendLog(`[pi] failed to start journalctl: ${err.message}\n`);
+          return resolve({ ok: false, error: err.message });
+        }
+        if (password) stream.write(password + '\n');
+        sendLog(`[pi] Streaming logs for ${serviceName} from ${host}...\n`);
+        stream.on('data', (d) => sendLog(d.toString()));
+        stream.stderr.on('data', (d) => sendLog(d.toString()));
+        stream.on('close', () => {
+          sendLog(`[pi] Log stream closed.\n`);
+          if (activeLogConn === conn) activeLogConn = null;
+        });
+        resolve({ ok: true });
+      });
+    });
+    conn.on('error', (e) => {
+      sendLog(`[pi] SSH error: ${e.message}\n`);
+      if (activeLogConn === conn) activeLogConn = null;
+      resolve({ ok: false, error: e.message });
+    });
+
+    attachKeyboardInteractive(conn, password);
+    conn.connect(sshConnectOpts({ host, username, password }));
+  });
+});
+
+ipcMain.handle('meshforge:getSwarmStatus', async (_evt, creds) => {
+  const { host, username, password, serviceName } = creds || {};
+  if (!host || !username || !serviceName) return { ok: false, error: 'Missing details' };
+  if (!SAFE_NAME.test(serviceName) || !SAFE_NAME.test(username)) return { ok: false, error: 'Invalid service name or username' };
+
+  return await new Promise((resolve) => {
+    const { Client } = require('ssh2');
+    const conn = new Client();
+    
+    conn.on('ready', () => {
+      // The autoscaler.log contains strings like: 
+      // "[Autoscaler] Avg CPU for svc: 45.2% | Avg Mem: 12.5% across 3 replicas"
+      const cmd = `sudo -S -p '' tail -n 20 /home/${username}/${serviceName}/autoscaler.log | grep 'Avg CPU' | tail -n 1`;
+      conn.exec(cmd, (err, stream) => {
+        if (err) { conn.end(); return resolve({ ok: false, error: err.message }); }
+        
+        let out = '';
+        if (password) stream.write(password + '\n');
+        
+        stream.on('data', (d) => { out += d.toString(); });
+        stream.on('close', () => {
+          conn.end();
+          const match = out.match(/([\d\.]+)%\s+\|\s+Avg\s+Mem:\s+([\d\.]+)%\s+across\s+(\d+)\s+replicas/);
+          if (match) {
+            resolve({ ok: true, cpu: parseFloat(match[1]), mem: parseFloat(match[2]), replicas: parseInt(match[3], 10) });
+          } else {
+            // fallback for old logs without RAM
+            const matchOld = out.match(/([\d\.]+)%\s+across\s+(\d+)\s+replicas/);
+            if (matchOld) {
+              resolve({ ok: true, cpu: parseFloat(matchOld[1]), mem: 0, replicas: parseInt(matchOld[2], 10) });
+            } else {
+              resolve({ ok: true, cpu: 0, mem: 0, replicas: 1, raw: out }); // Default if no logs yet
+            }
+          }
+        });
+      });
+    });
+    
+    conn.on('error', (e) => resolve({ ok: false, error: e.message }));
+
+    attachKeyboardInteractive(conn, password);
+    conn.connect(sshConnectOpts({ host, username, password, readyTimeout: 5000 }));
+  });
+});
+
+// ----------------------------------------------------------------------------
+// Live swarm monitor: ONE persistent SSH connection runs a remote loop that
+// emits real-time CPU% (from /proc/stat) and the running compute-replica count
+// every ~2s, streamed to the renderer via 'meshforge:swarmStatus'. This replaces
+// the reconnect-every-5s poll so the core status is always live.
+// ----------------------------------------------------------------------------
+let swarmMonitorConn = null;
+
+function stopSwarmMonitor() {
+  if (swarmMonitorConn) {
+    try { swarmMonitorConn.end(); } catch (_) {}
+    swarmMonitorConn = null;
+  }
+}
+ipcMain.handle('meshforge:stopSwarmMonitor', () => { stopSwarmMonitor(); return { ok: true }; });
+
+ipcMain.handle('meshforge:startSwarmMonitor', async (_evt, creds) => {
+  const { host, username, password, serviceName } = creds || {};
+  if (!host || !username || !serviceName) return { ok: false, error: 'Missing details' };
+  if (!SAFE_NAME.test(serviceName)) return { ok: false, error: 'Invalid service name' };
+
+  stopSwarmMonitor();
+  const { Client } = require('ssh2');
+  const conn = new Client();
+  swarmMonitorConn = conn;
+
+  // Runs as root (single sudo). CPU% = 100 - idle-delta over 1s from /proc/stat.
+  // `echo` to a broken pipe (client disconnected) raises SIGPIPE and ends the loop,
+  // so it cleans itself up when we close the connection.
+  const loop =
+    'svc="$1"; while true; do ' +
+    'read -r _ u ni sy idl rest < /proc/stat 2>/dev/null || break; a=$((u+ni+sy+idl)); ai=$idl; sleep 1; ' +
+    'read -r _ u ni sy idl rest < /proc/stat 2>/dev/null || break; b=$((u+ni+sy+idl)); bi=$idl; ' +
+    'd=$((b-a)); [ "$d" -le 0 ] && d=1; cpu=$(( (100*(d-(bi-ai)))/d )); ' +
+    'rep=$(docker ps -q -f "name=${svc}_compute" 2>/dev/null | wc -l | tr -d " "); [ -z "$rep" ] && rep=0; ' +
+    'echo "MFSTATUS|cpu=${cpu}|rep=${rep}|cores=$(nproc 2>/dev/null || echo 0)"; sleep 1; done';
+
+  return await new Promise((resolve) => {
+    let resolved = false;
+    const finish = (v) => { if (!resolved) { resolved = true; resolve(v); } };
+    conn.on('ready', () => {
+      const cmd = `sudo -S -p '' sh -c ${shq(loop)} mfmon ${shq(serviceName)}`;
+      conn.exec(cmd, (err, stream) => {
+        if (err) { stopSwarmMonitor(); return finish({ ok: false, error: err.message }); }
+        if (password) stream.write(password + '\n');
+        let buf = '';
+        stream.on('data', (d) => {
+          buf += d.toString();
+          let nl;
+          while ((nl = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, nl); buf = buf.slice(nl + 1);
+            const m = line.match(/MFSTATUS\|cpu=(-?\d+)\|rep=(\d+)\|cores=(\d+)/);
+            if (m && mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('meshforge:swarmStatus', {
+                cpu: Math.max(0, Math.min(100, parseInt(m[1], 10))),
+                replicas: parseInt(m[2], 10),
+                cores: parseInt(m[3], 10),
+              });
+            }
+          }
+        });
+        stream.stderr.on('data', () => {}); // ignore sudo prompt noise
+        stream.on('close', () => { if (swarmMonitorConn === conn) swarmMonitorConn = null; });
+        finish({ ok: true });
+      });
+    });
+    conn.on('error', (e) => { if (swarmMonitorConn === conn) swarmMonitorConn = null; finish({ ok: false, error: e.message }); });
+    attachKeyboardInteractive(conn, password);
+    conn.connect(sshConnectOpts({ host, username, password }));
   });
 });

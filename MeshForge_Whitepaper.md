@@ -287,3 +287,33 @@ As hardware continues to diversify and edge compute becomes the standard, MeshFo
 
 ---
 *MeshForge Engineering - 2026*
+
+<div style="page-break-after: always;"></div>
+
+# 14. Design Principles for Beginner Accessibility
+
+The device setup wizards and interactions in MeshForge are built on a consistent set of design principles, applied wherever a user interacts with physical hardware. These principles ensure consistency as new features and device types are added.
+
+## 14.1 Plain language before technical detail
+Error and status messages are always written in plain language first. A failed SSH handshake is presented to the user as "Couldn't connect to your Pi — check it's powered on and connected to WiFi," with the underlying technical error available behind an optional "technical details" expander for advanced users. The default view of any message a beginner might see contains no networking or Linux terminology.
+
+## 14.2 Explain before doing
+Any action that modifies a connected device is preceded by a plain-English description of exactly what will change. This is not a generic confirmation dialogue but an itemised, specific account of the action about to be taken. Beginners are significantly more willing to proceed when they understand precisely what is about to happen rather than being asked to trust an opaque process.
+
+## 14.3 Automatic detection over manual configuration
+Wherever MeshForge can determine a configuration value on its own — a device's network address through discovery, the presence of required software through a remote check, the correct authentication method through trial — it does so automatically rather than presenting the user with a field to fill in. Every configuration question removed from the user is a corresponding piece of technical knowledge they no longer need to possess.
+
+## 14.4 One-time credential entry
+Password entry is isolated to a single, clearly marked step in the entire device lifecycle. Once a secure key has been established, no further credential entry is required for that device, and the wizard communicates this guarantee explicitly so the user understands the tradeoff of the extra setup step.
+
+## 14.5 Continuous, honest progress feedback
+No action that takes more than a few seconds is allowed to present a static or frozen-looking screen. Every multi-step process displays live progress per stage, and where a stage is known to take longer than usual, this is stated directly in the interface rather than left for the user to infer or worry about.
+
+## 14.6 No dead ends
+Every wizard anticipates the case where the user has not yet completed a prerequisite step, and provides an inline path to complete it rather than assuming prior completion and leaving the user stranded. The branching first question in the Add Pi wizard is a direct application of this principle.
+
+## 14.7 Success states that anticipate the next question
+Completion screens are written to directly answer the question a beginner is most likely to have immediately after a successful action, rather than simply confirming success. Stating that the Raspberry Pi will continue operating after the user's laptop is closed is a deliberate response to an anticipated, commonly unspoken concern.
+
+## 14.8 Visible safety nets
+Every deployment to a device automatically creates a timestamped backup of the previous version before applying changes, and the backup's location is shown on the completion screen so the earlier version can be restored. This removes the fear of irreversibly breaking a device, which is one of the most significant barriers to a beginner experimenting freely with a new tool. Encouraging safe experimentation is treated as directly supporting the learning process, not as a secondary safety feature.

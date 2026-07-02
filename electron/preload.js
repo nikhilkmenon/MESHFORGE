@@ -23,6 +23,24 @@ contextBridge.exposeInMainWorld('meshforge', {
   // `creds` = { host, username, password } → { ok, steps:[{label, ok, detail}], keyInstalled }.
   setupPi: (creds) => ipcRenderer.invoke('meshforge:setupPi', creds),
 
+  // Live log viewer for Pi / Linux devices via SSH.
+  viewPiLogs: (creds) => ipcRenderer.invoke('meshforge:viewPiLogs', creds),
+  stopPiLogs: () => ipcRenderer.invoke('meshforge:stopPiLogs'),
+  sendMqttMessage: (creds) => ipcRenderer.invoke('meshforge:sendMqttMessage', creds),
+
+  // Fetch live swarm stats (cores, cpu).
+  getSwarmStatus: (creds) => ipcRenderer.invoke('meshforge:getSwarmStatus', creds),
+
+  // Live-stream swarm status (CPU% + replica count) every ~2s over one persistent
+  // SSH connection. onSwarmStatus returns an unsubscribe fn.
+  startSwarmMonitor: (creds) => ipcRenderer.invoke('meshforge:startSwarmMonitor', creds),
+  stopSwarmMonitor: () => ipcRenderer.invoke('meshforge:stopSwarmMonitor'),
+  onSwarmStatus: (cb) => {
+    const handler = (_evt, status) => cb(status);
+    ipcRenderer.on('meshforge:swarmStatus', handler);
+    return () => ipcRenderer.removeListener('meshforge:swarmStatus', handler);
+  },
+
   // Subscribe to streamed flash/backend logs. Returns an unsubscribe fn.
   onLog: (cb) => {
     const handler = (_evt, line) => cb(line);

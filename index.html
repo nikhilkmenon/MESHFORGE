@@ -191,6 +191,23 @@
             <button onclick="startAddPiWizard(selectedId)" class="w-full py-2 mb-1 bg-accentTeal/15 border border-accentTeal text-accentTeal rounded hover:bg-accentTeal hover:text-white transition-colors font-bold text-xs flex items-center justify-center gap-1.5">✨ Set up this Pi automatically</button>
             <input type="text" id="config-ssh-user" oninput="updateDeviceField('sshUser', this.value)" placeholder="username (e.g. pi)" class="bg-surfaceCard border border-borderDark rounded px-3 py-2 text-textPrimary outline-none focus:border-accentPurple w-full font-mono text-sm" />
             <input type="password" id="config-ssh-pass" oninput="updateDeviceField('sshPass', this.value)" placeholder="password" class="bg-surfaceCard border border-borderDark rounded px-3 py-2 text-textPrimary outline-none focus:border-accentPurple w-full font-mono text-sm" />
+            <div class="flex items-center gap-2 mt-1">
+              <input type="checkbox" id="config-swarm" onchange="updateDeviceField('isSwarm', this.checked)" class="rounded bg-bgBase border-borderDark text-accentTeal focus:ring-accentTeal cursor-pointer">
+              <label for="config-swarm" class="text-xs text-textPrimary cursor-pointer">Deploy to Docker Swarm Cluster</label>
+            </div>
+            <div id="config-swarm-max-power-wrap" class="flex items-center gap-2 mt-1 hidden">
+              <input type="checkbox" id="config-swarm-max" onchange="updateDeviceField('swarmMaxPower', this.checked)" class="rounded bg-bgBase border-borderDark text-accentTeal focus:ring-accentTeal cursor-pointer">
+              <label for="config-swarm-max" class="text-xs text-textPrimary cursor-pointer">Max Power Mode (Deploy to all nodes immediately)</label>
+            </div>
+            <button onclick="viewLivePiLogs()" class="w-full py-2 bg-surfaceCard border border-borderDark text-textPrimary rounded hover:bg-black/20 transition-colors font-bold text-xs mt-1">View Live Logs</button>
+            <div id="swarm-status-panel" class="hidden flex-col gap-1 mt-2 p-2 rounded bg-bgBase border border-borderDark">
+              <div class="text-[10px] font-bold text-textMuted uppercase">Live Cluster Status</div>
+              <div class="flex items-center justify-between text-xs text-textPrimary">
+                <span>Cores: <strong id="swarm-cores-val" class="text-accentTeal">...</strong></span>
+                <span>CPU: <strong id="swarm-cpu-val" class="text-amber-400">...</strong></span>
+                <span>RAM: <strong id="swarm-mem-val" class="text-blue-400">...</strong></span>
+              </div>
+            </div>
           </div>
         </div>
         
@@ -310,6 +327,10 @@
         <button onclick="closeModal('flash-modal')" class="text-textMuted hover:text-textPrimary text-xl leading-none">&times;</button>
       </div>
       <pre id="flash-log" class="flex-1 overflow-y-auto bg-black/40 p-3 m-0 text-[11px] text-textPrimary font-mono whitespace-pre-wrap leading-relaxed"></pre>
+      <div id="mqtt-input-bar" class="hidden p-3 border-t border-borderDark flex gap-2 bg-black/60">
+        <input type="text" id="mqtt-message-input" placeholder="Enter command to send via MQTT (topic: meshforge/input)..." class="flex-1 bg-surfaceCard border border-borderDark rounded px-3 py-1.5 text-textPrimary text-sm outline-none focus:border-accentTeal" onkeypress="if(event.key==='Enter') sendMqttMessageFromUI()">
+        <button onclick="sendMqttMessageFromUI()" class="px-4 py-1.5 bg-accentTeal text-bgBase rounded font-bold text-sm hover:opacity-90 transition-opacity">Send</button>
+      </div>
       <div class="p-3 border-t border-borderDark flex justify-end">
         <button onclick="closeModal('flash-modal')" class="px-4 py-1.5 border border-textMuted text-textPrimary rounded hover:border-textPrimary transition-colors text-sm font-bold">Close</button>
       </div>
@@ -460,6 +481,7 @@
       'rpi_3b':             { label: 'Raspberry Pi 3B',    sub: 'Cortex-A53 · 1.2GHz',   family: 'RPi',     color: 'accentPurple',hex: '#7F77DD', badge: 'PI3',   caps: ['pwm', 'gpio', 'wifi', 'ble', 'bt_classic', 'ethernet', 'i2c', 'spi', 'uart_serial', 'ml_inference', 'storage'] },
       'rpi_4b':             { label: 'Raspberry Pi 4B',    sub: 'Cortex-A72 · 1.8GHz',   family: 'RPi',     color: 'accentPurple',hex: '#7F77DD', badge: 'PI4',   caps: ['pwm', 'gpio', 'wifi', 'ble', 'ethernet', 'i2c', 'spi', 'uart_serial', 'ml_inference', 'storage'] },
       'rpi_5':              { label: 'Raspberry Pi 5',     sub: 'Cortex-A76 · 2.4GHz',   family: 'RPi',     color: 'accentPurple',hex: '#7F77DD', badge: 'PI5',   caps: ['pwm', 'gpio', 'wifi', 'ble', 'ethernet', 'i2c', 'spi', 'uart_serial', 'ml_inference', 'storage'] },
+      'rpi_zero_2_w':       { label: 'Rasp Pi Zero 2 W',   sub: 'Cortex-A53 · 1.0GHz',   family: 'RPi',     color: 'accentPurple',hex: '#7F77DD', badge: 'ZERO2', caps: ['pwm', 'gpio', 'wifi', 'ble', 'bt_classic', 'i2c', 'spi', 'uart_serial', 'ml_inference', 'storage'] },
       'rpi_pico':           { label: 'Raspberry Pi Pico',  sub: 'RP2040 · 133MHz',       family: 'RPi',     color: 'accentPurple',hex: '#7F77DD', badge: 'PICO',  caps: ['analog_in', 'pwm', 'gpio', 'realtime', 'i2c', 'spi', 'uart_serial'] },
       'rpi_pico_w':         { label: 'Raspberry Pi Pico W',sub: 'RP2040 + WiFi',         family: 'RPi',     color: 'accentPurple',hex: '#7F77DD', badge: 'PICOW', caps: ['analog_in', 'pwm', 'gpio', 'realtime', 'wifi', 'ble', 'i2c', 'spi', 'uart_serial'] },
       // ---- Linux nodes (blue) ----
@@ -736,6 +758,10 @@
       }
 
       devices[selectedId][field] = value;
+      if (field === 'isSwarm') {
+        startSwarmPolling(devices[selectedId]);
+        syncFlashControls(devices[selectedId]);
+      }
       renderCanvas();
     }
 
@@ -762,8 +788,23 @@
       if (!selectedId) return;
       const dev = devices[selectedId];
       // Real flashing needs generated code for this device. Find its file.
-      const file = (programState.generatedFiles || []).find(f =>
+      let file = (programState.generatedFiles || []).find(f =>
         f.device_id === dev.id || f.device_id === dev.type);
+
+      // Auto-generate for single-device setups if not already generated
+      if (!file && Object.keys(devices).length === 1 && programState.code) {
+        const isCpp = programState.code.includes('#include') || programState.code.includes('int main');
+        file = {
+          language: isCpp ? "cpp" : "python",
+          filename: `dev_${dev.id}.${isCpp ? "c" : "py"}`,
+          device_label: dev.name,
+          device_id: dev.id,
+          code: programState.code
+        };
+        programState.generatedFiles = [file];
+        renderGeneratedFiles();
+      }
+
       if (IS_ELECTRON) {
         if (!file) {
           alert(`No generated code for '${dev.name}' yet.\n\nOpen "Upload Program" → analyse → "Generate flash-ready code" first, then flash.`);
@@ -817,8 +858,67 @@
 
     function closeModal(id) {
       document.getElementById(id).classList.add('hidden');
+      if (id === 'flash-modal' && window.__piLogStreaming && IS_ELECTRON) {
+        window.__piLogStreaming = false;
+        if (window.meshforge.stopPiLogs) window.meshforge.stopPiLogs();
+      }
     }
 
+    async function viewLivePiLogs() {
+      if (!selectedId || !devices[selectedId]) return;
+      const dev = devices[selectedId];
+      if (!dev.host || !dev.sshUser) {
+        alert("Please set the Pi's host IP and SSH username first.");
+        return;
+      }
+      
+      const serviceName = `meshforge-${(selectedId || 'app').replace(/[^a-zA-Z0-9_-]/g, '')}`;
+      openFlashConsole(`Live Logs from ${dev.name} (Closing stops stream)`);
+      window.__piLogStreaming = true;
+      document.getElementById('mqtt-input-bar').classList.toggle('hidden', !dev.isSwarm);
+      
+      if (!IS_ELECTRON || !window.meshforge.viewPiLogs) {
+        appendFlashLog("Browser prototype: SSH log streaming requires the desktop app.\n");
+        return;
+      }
+      
+      const res = await window.meshforge.viewPiLogs({
+        host: dev.host,
+        username: dev.sshUser,
+        password: dev.sshPass || '',
+        serviceName: serviceName,
+        isSwarm: !!dev.isSwarm
+      });
+      if (res && !res.ok) {
+        appendFlashLog(`\n✗ Failed to start logs: ${res.error}\n`);
+      }
+    }
+
+    async function sendMqttMessageFromUI() {
+      if (!selectedId || !devices[selectedId]) return;
+      const dev = devices[selectedId];
+      const inputEl = document.getElementById('mqtt-message-input');
+      const message = inputEl.value.trim();
+      if (!message) return;
+      
+      const serviceName = `meshforge-${(selectedId || 'app').replace(/[^a-zA-Z0-9_-]/g, '')}`;
+      appendFlashLog(`\n> Sending MQTT to meshforge/input: ${message}\n`);
+      inputEl.value = '';
+      
+      if (!IS_ELECTRON || !window.meshforge.sendMqttMessage) return;
+      
+      const res = await window.meshforge.sendMqttMessage({
+        host: dev.host,
+        username: dev.sshUser,
+        password: dev.sshPass || '',
+        serviceName: serviceName,
+        topic: 'meshforge/input',
+        message: message
+      });
+      if (res && !res.ok) {
+        appendFlashLog(`✗ Failed to send message: ${res.error}\n`);
+      }
+    }
 
     // Deploy
     function prepareDeployModal() {
@@ -1707,6 +1807,23 @@ ${notes.length ? notes.map(n => '  - ' + n).join('\n') : '  (none)'}`;
       if (!parsed || !parsed.assignments) return;
       const btn = document.getElementById('program-codegen-btn');
       const out = document.getElementById('program-codegen');
+
+      const devIds = Object.keys(devices);
+      if (devIds.length === 1) {
+        const devId = devIds[0];
+        const dev = devices[devId];
+        const isCpp = programState.code.includes('#include') || programState.code.includes('int main');
+        programState.generatedFiles = [{
+          language: isCpp ? "cpp" : "python",
+          filename: `dev_${devId}.${isCpp ? "c" : "py"}`,
+          device_label: dev.name,
+          device_id: devId,
+          code: programState.code
+        }];
+        renderGeneratedFiles();
+        return;
+      }
+
       btn.disabled = true;
       const orig = btn.textContent;
       btn.textContent = 'Generating…';
@@ -1883,12 +2000,29 @@ ${notes.length ? notes.map(n => '  - ' + n).join('\n') : '  (none)'}`;
     let deployWizard = null;
     const dwDelay = (ms) => new Promise(r => setTimeout(r, ms));
 
+    // Translate a raw SSH/OS error into a plain-language sentence (principle 5.1).
+    // The raw text stays available behind a "Technical details" expander.
+    function plainHardwareError(raw) {
+      const e = String(raw || '').toLowerCase();
+      if (/econnrefused|ehostunreach|etimedout|enetunreach|timed out|getaddrinfo|enotfound|econnreset/.test(e))
+        return "Couldn't connect to your Pi — check it's powered on, on the same network, and that SSH is enabled.";
+      if (/auth|permission denied|password|publickey/.test(e))
+        return "The username or password didn't work. Double-check them and try again.";
+      if (/host key|handshake|protocol/.test(e))
+        return "Couldn't establish a secure connection to your Pi. Make sure it's the right device and try again.";
+      if (/python3|not found|no such file/.test(e))
+        return "Something the deploy needs wasn't found on the Pi (for example Python 3).";
+      if (/sudo|sudoers/.test(e))
+        return "Your Pi user isn't allowed to install the background service. Check its admin (sudo) rights.";
+      return "Something went wrong talking to your Pi. The technical details are below.";
+    }
+
     function buildFlashJob(dev, file) {
       const t = deviceTypes[dev.type] || {};
       return {
         deviceId: dev.id, deviceType: dev.type, family: t.family,
         target: file.target, method: dev.flashMethod || 'USB Serial',
-        port: dev.port || '', host: dev.host || '',
+        port: dev.port || '', host: dev.host || '', isSwarm: !!dev.isSwarm,
         ssh: { username: dev.sshUser || '', password: dev.sshPass || '', port: 22 },
         filename: file.filename, code: file.code,
       };
@@ -1967,23 +2101,36 @@ ${notes.length ? notes.map(n => '  - ' + n).join('\n') : '  (none)'}`;
       const steps = deployWizard.steps; if (!steps) return;
       const mark = (k) => { const s = steps.find(x => x.key === k); if (s) s.done = true; };
       const markUpTo = (k) => { for (const s of steps) { s.done = true; if (s.key === k) break; } };
+      
       if (/connected to/i.test(line)) mark('connect');
-      if (/backed up|no existing file/i.test(line)) markUpTo('backup');
+      if (/backed up|no existing file|checking dependencies/i.test(line)) markUpTo('backup'); // 'backup' maps to setup in swarm
       if (deployWizard.file && line.indexOf(deployWizard.file.filename) !== -1 && /uploaded/i.test(line)) markUpTo('copy');
-      if (/installing \+ starting service/i.test(line)) markUpTo('install');
+      if (/installing \+ starting service|deploying Docker Swarm/i.test(line)) markUpTo('install');
       if (/deploy complete/i.test(line)) steps.forEach(s => s.done = true);
       renderDeployProgress();
     }
 
     async function runDeployFromWizard() {
       deployWizard.rawlog = '';
-      deployWizard.steps = [
-        { key: 'connect', label: 'Connecting to your Pi', done: false },
-        { key: 'backup',  label: 'Backing up the current version', done: false },
-        { key: 'copy',    label: 'Copying your program over', done: false },
-        { key: 'install', label: 'Setting it up to start automatically', done: false },
-        { key: 'start',   label: 'Starting it up', done: false },
-      ];
+      
+      if (deployWizard.job.isSwarm) {
+        deployWizard.steps = [
+          { key: 'connect', label: 'Connecting to your Pi', done: false },
+          { key: 'backup',  label: 'Installing Docker & Swarm (takes ~5 mins if new)', done: false },
+          { key: 'copy',    label: 'Copying code to Swarm config', done: false },
+          { key: 'install', label: 'Deploying Swarm stack & Autoscaler', done: false },
+          { key: 'start',   label: 'Starting cluster', done: false },
+        ];
+      } else {
+        deployWizard.steps = [
+          { key: 'connect', label: 'Connecting to your Pi', done: false },
+          { key: 'backup',  label: 'Backing up the current version', done: false },
+          { key: 'copy',    label: 'Copying your program over', done: false },
+          { key: 'install', label: 'Setting it up to start automatically', done: false },
+          { key: 'start',   label: 'Starting it up', done: false },
+        ];
+      }
+      
       renderDeployProgress();
 
       let res;
@@ -2023,7 +2170,10 @@ ${notes.length ? notes.map(n => '  - ' + n).join('\n') : '  (none)'}`;
             <div class="w-12 h-12 rounded-full bg-red-700/20 border border-red-600 flex items-center justify-center text-2xl text-red-400">!</div>
             <div class="text-base font-bold text-textPrimary">Couldn't finish deploying</div>
           </div>
-          <div class="border border-red-900 bg-[#2D161A] rounded p-3 text-xs text-red-300 font-mono mb-3 whitespace-pre-wrap">${escapeHtml((res && res.error) || 'Unknown error')}</div>
+          <div class="text-sm text-textPrimary text-center mb-3">${escapeHtml(plainHardwareError(res && res.error))}</div>
+          <details class="text-[11px] mb-3"><summary class="text-textMuted cursor-pointer">Technical details</summary>
+            <pre class="mt-2 bg-black/40 rounded p-2 text-[10px] text-red-300 font-mono whitespace-pre-wrap">${escapeHtml((res && res.error) || 'Unknown error')}</pre>
+          </details>
           <div class="border border-borderDark bg-surfaceCard rounded p-2.5 text-[11px] text-textMuted mb-4">Your Pi wasn't left half-changed — the auto-start service only switches over once every step succeeds. Fix the issue above and try again.</div>
           <div class="flex gap-2">
             <button onclick="closeDeployWizard()" class="flex-1 py-2.5 border border-textMuted text-textPrimary rounded hover:border-textPrimary font-bold text-sm">Close</button>
@@ -2208,7 +2358,7 @@ ${notes.length ? notes.map(n => '  - ' + n).join('\n') : '  (none)'}`;
         const rows = steps.map(s => `
           <div class="flex items-start gap-3">
             <span class="w-5 h-5 flex items-center justify-center shrink-0 mt-0.5">${s.ok ? '<span class="text-accentTeal text-sm">✓</span>' : '<span class="text-red-400 text-sm">✗</span>'}</span>
-            <div><div class="text-sm ${s.ok ? 'text-textPrimary' : 'text-red-300'}">${escapeHtml(s.label)}</div>${s.detail ? `<div class="text-[10px] text-textMuted font-mono">${escapeHtml(s.detail)}</div>` : ''}</div>
+            <div><div class="text-sm ${s.ok ? 'text-textPrimary' : 'text-red-300'}">${escapeHtml(s.label)}</div>${s.ok && s.detail ? `<div class="text-[10px] text-textMuted font-mono">${escapeHtml(s.detail)}</div>` : ''}</div>
           </div>`).join('');
         let tail = '';
         if (w.revealing) {
@@ -2217,7 +2367,13 @@ ${notes.length ? notes.map(n => '  - ' + n).join('\n') : '  (none)'}`;
           tail = `<div class="border border-green-800 bg-[#0F2417] rounded p-3 text-xs text-green-200 mt-3 mb-3">🎉 Your Pi is ready and on the canvas. Future deploys won't ask for a password.</div>
             <button onclick="addPiFinish()" class="w-full py-2.5 bg-accentTeal text-white rounded hover:bg-opacity-90 font-bold text-sm">Add Pi to canvas</button>`;
         } else if (w.result) {
-          tail = `<div class="border border-red-900 bg-[#2D161A] rounded p-2.5 text-[11px] text-red-300 mt-3 mb-3">Couldn't finish setup. Check the password and that SSH is enabled on the Pi, then try again.</div>
+          const failed = steps.filter(s => !s.ok);
+          const raw = failed.map(s => `${s.label}: ${s.detail || 'failed'}`).join('\n') || 'Setup did not complete.';
+          const plain = plainHardwareError(failed.map(s => s.detail).join(' '));
+          tail = `<div class="text-sm text-textPrimary mt-3 mb-2">${escapeHtml(plain)}</div>
+            <details class="text-[11px] mb-3"><summary class="text-textMuted cursor-pointer">Technical details</summary>
+              <pre class="mt-2 bg-black/40 rounded p-2 text-[10px] text-red-300 font-mono whitespace-pre-wrap">${escapeHtml(raw)}</pre>
+            </details>
             <button onclick="addPiWizard.step='password';renderAddPiStep()" class="w-full py-2.5 bg-accentTeal text-white rounded hover:bg-opacity-90 font-bold text-sm">Back</button>`;
         }
         body.innerHTML = `<div class="flex flex-col gap-3">${rows}</div>${tail}`;
@@ -2231,6 +2387,7 @@ ${notes.length ? notes.map(n => '  - ' + n).join('\n') : '  (none)'}`;
       const usesSsh = IS_ELECTRON && (t.family === 'RPi' || t.family === 'Linux') && !dev.type.startsWith('rpi_pico');
       const portWrap = document.getElementById('config-port-wrap');
       const sshWrap = document.getElementById('config-ssh-wrap');
+      
       portWrap.classList.toggle('hidden', !usesSerial);
       portWrap.classList.toggle('flex', usesSerial);
       sshWrap.classList.toggle('hidden', !usesSsh);
@@ -2239,7 +2396,56 @@ ${notes.length ? notes.map(n => '  - ' + n).join('\n') : '  (none)'}`;
       if (usesSsh) {
         document.getElementById('config-ssh-user').value = dev.sshUser || '';
         document.getElementById('config-ssh-pass').value = dev.sshPass || '';
+        document.getElementById('config-swarm').checked = !!dev.isSwarm;
+        document.getElementById('config-swarm-max-power-wrap').classList.toggle('hidden', !dev.isSwarm);
+        document.getElementById('config-swarm-max').checked = !!dev.swarmMaxPower;
       }
+      startSwarmPolling(dev);
+    }
+
+    let swarmPollInterval = null;
+    function startSwarmPolling(dev) {
+      if (swarmPollInterval) clearInterval(swarmPollInterval);
+      const panel = document.getElementById('swarm-status-panel');
+      const cores = document.getElementById('swarm-cores-val');
+      const cpu = document.getElementById('swarm-cpu-val');
+      const mem = document.getElementById('swarm-mem-val');
+      
+      if (!IS_ELECTRON || !dev || !dev.isSwarm || !window.meshforge.getSwarmStatus) {
+        if (panel) panel.classList.add('hidden');
+        return;
+      }
+      
+      if (panel) panel.classList.remove('hidden');
+      
+      const poll = async () => {
+        if (!devices[dev.id] || !devices[dev.id].isSwarm || selectedId !== dev.id) {
+          clearInterval(swarmPollInterval);
+          if (panel) panel.classList.add('hidden');
+          return;
+        }
+        
+        const svc = 'meshforge-' + dev.id.replace(/[^a-zA-Z0-9_-]/g, '');
+        const res = await window.meshforge.getSwarmStatus({
+          host: dev.host,
+          username: dev.sshUser,
+          password: dev.sshPass || '',
+          serviceName: svc
+        });
+        
+        if (res && res.ok) {
+          cores.textContent = res.replicas;
+          cpu.textContent = res.cpu.toFixed(1) + '%';
+          if (mem) mem.textContent = (res.mem !== undefined ? res.mem.toFixed(1) : 0) + '%';
+        } else {
+          cores.textContent = '?';
+          cpu.textContent = '?';
+          if (mem) mem.textContent = '?';
+        }
+      };
+      
+      poll();
+      swarmPollInterval = setInterval(poll, 5000);
     }
 
     function renderPortOptions() {

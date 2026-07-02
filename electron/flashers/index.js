@@ -6,8 +6,11 @@ const esp32 = require('./esp32');
 const arduino = require('./arduino');
 const pi = require('./pi');
 const micropython = require('./micropython');
+const swarm = require('./swarm');
 
 function pick(job) {
+  if (job.isSwarm) return swarm;
+
   const target = (job.target || '').toLowerCase();
   if (target === 'esphome') return esp32;
   if (target === 'arduino') return arduino;

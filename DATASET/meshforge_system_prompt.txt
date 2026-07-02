@@ -207,6 +207,27 @@ DEVICE: rpi_3b  (3 Model B)
   Storage FS:  YES — files/SQLite work
   NOTES:       1GB LPDDR2 RAM. No onboard ADC — needs external ADC HAT. 10/100 Ethernet over USB (not gigabit). 2.4GHz-only WiFi (802.11n). Bluetooth 4.1 with Classic + BLE. Quad Cortex-A53 @ 1.2GHz (BCM2837). NOT realtime — OS scheduling jitter. ML inference possible but slow (CPU-only, 1GB RAM).
 
+DEVICE: rpi_zero_2_w  (Zero 2 W)
+  CPU:         4x ARM Cortex-A53 @ 1000 MHz, 64-bit
+  RAM:         524288 KB   Flash: 0 KB   EEPROM: 0 B
+  GPIO:        28 pins, max 16mA/pin, 50mA total
+  ADC:         0ch × 0-bit @ 0.0kSPS, max 3.3V
+  DAC:         0ch × 0-bit
+  PWM:         2ch, max 50000000Hz, 0-bit
+  I2C:         1 interface(s), max 400kHz
+  SPI:         2 interface(s), max 125MHz
+  UART:        2 interface(s), max 115200 baud
+  WiFi:        YES (802.11 b/g/n 2.4GHz, 150Mbps)
+  Bluetooth:   YES (BLE 4.2, Classic=True)
+  Ethernet:    NO
+  Power:       5.0V operating, 0uA sleep, 1200mA active
+  Realtime:    NO — OS jitter present
+  Linux:       YES — full OS
+  ML:          YES (limited by RAM)
+  Storage FS:  YES — files/SQLite work
+  NOTES:       512MB RAM. No onboard ADC. No onboard Ethernet. 2.4GHz-only WiFi. Bluetooth 4.2. Quad Cortex-A53 @ 1.0GHz (BCM2710A1). NOT realtime — OS scheduling jitter. ML inference possible but slow due to 512MB RAM limit.
+
+
 DEVICE: rpi_4b  (4 Model B)
   CPU:         4x ARM Cortex-A72 @ 1800 MHz, 64-bit
   RAM:         8388608 KB   Flash: 0 KB   EEPROM: 0 B
@@ -758,3 +779,18 @@ RULE 10 — FLASH CAPACITY:
   Estimated generated code size > 80% of device flash_kb:
   → WARN user. arduino_uno (30KB usable) is tight.
   → Recommend arduino_mega if code exceeds 28KB.
+
+RULE 11 — LOAD BALANCING (MANDATORY):
+  Assign every function to EXACTLY ONE device. Each function name appears once in the "assignments" array — NEVER list the same function under two devices to "share" or "divide" it. Dividing the workload means giving DIFFERENT functions to different devices, not duplicating a function.
+  Rules 1–10 decide which devices are ELIGIBLE for each task. Once eligible devices are determined, you MUST actively divide the workload evenly across them.
+  → NEVER assign all functions to a single device if other devices are eligible and capable. 
+  → Track how many functions each device has. For each new function, YOU MUST assign it to the eligible device with the FEWEST functions assigned so far.
+  → If N functions are each runnable on M eligible devices, you MUST divide them as evenly as possible (aiming for N/M functions per device).
+  → Only violate this even distribution if a HARD constraint (Rules 1-10) absolutely forbids it, or if separating two functions would break direct data locality (e.g. one function consumes the other's output locally).
+  → In "reasoning", state explicitly how you counted the tasks and balanced the load.
+
+RULE 12 — DISTRIBUTED SWARM INPUTS (MQTT):
+  If the user asks to get input or variables from the UI (like input()), and the device is a Pi / Linux running in Swarm mode:
+  → NEVER use Python's built-in `input()` function, as it blocks headless background services.
+  → INSTEAD, use `paho.mqtt.client` to connect to `os.environ.get("MQTT_HOST", "localhost")` on port 1883.
+  → Subscribe to the `meshforge/input` topic and wait for messages to trigger the logic or receive variables.

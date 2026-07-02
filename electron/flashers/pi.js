@@ -13,9 +13,15 @@ function execSSH(conn, cmd, log, stdin) {
   return new Promise((resolve) => {
     conn.exec(cmd, (err, stream) => {
       if (err) { log(`[pi] exec error: ${err.message}`); return resolve({ ok: false, error: err.message }); }
-      stream.on('data', (d) => log(d.toString()));
-      stream.stderr.on('data', (d) => log(d.toString()));
-      stream.on('close', (code) => resolve({ ok: code === 0, code }));
+      let out = '';
+      stream.on('data', (d) => { const s = d.toString(); out += s; log(s); });
+      stream.stderr.on('data', (d) => { const s = d.toString(); out += s; log(s); });
+      stream.on('close', (code) => {
+        // On failure, surface the last few output lines as the error so the UI
+        // shows the real reason instead of a generic "Unknown error".
+        const tail = out.trim().split('\n').slice(-5).join('\n');
+        resolve({ ok: code === 0, code, error: code === 0 ? undefined : (tail || `command exited with status ${code}`) });
+      });
       if (stdin !== undefined) stream.write(stdin);
     });
   });
@@ -56,6 +62,10 @@ function flash(job, log) {
     const filename = job.filename || 'meshforge_app.py';
     const serviceName = `meshforge-${(job.deviceId || 'app').replace(/[^a-zA-Z0-9_-]/g, '')}`;
     const remotePath = `/home/${user}/${filename}`;
+    const isCpp = filename.endsWith('.c') || filename.endsWith('.cpp');
+    const binPath = remotePath.replace(/\.(c|cpp)$/, '');
+    const execStart = isCpp ? binPath : `/usr/bin/python3 -u ${remotePath}`;
+
     const unit = [
       '[Unit]',
       'Description=MeshForge deployed program',
@@ -63,7 +73,8 @@ function flash(job, log) {
       '',
       '[Service]',
       `User=${user}`,
-      `ExecStart=/usr/bin/python3 ${remotePath}`,
+      `Environment="PYTHONUNBUFFERED=1"`,
+      `ExecStart=${execStart}`,
       'Restart=always',
       '',
       '[Install]',
@@ -74,6 +85,7 @@ function flash(job, log) {
     const conn = new Client();
     conn.on('ready', async () => {
       log(`[pi] connected to ${user}@${host}`);
+      const S = "sudo -S -p '' ";
 
       // Back up any existing deployment first so the user can roll back.
       await execSSH(conn,
@@ -83,13 +95,54 @@ function flash(job, log) {
       let r = await putFile(conn, job.code || '', remotePath, log);
       if (!r.ok) { conn.end(); return resolve(r); }
 
+      const code = job.code || '';
+      let cApt = [];
+      let cLinks = [];
+      let pyDeps = ['paho-mqtt'];
+      
+      if (isCpp) {
+        if (/\b(cblas|openblas)\.h\b/i.test(code)) { cApt.push('libopenblas-dev'); cLinks.push('-lopenblas'); }
+        if (/\b(sqlite3)\.h\b/i.test(code)) { cApt.push('libsqlite3-dev'); cLinks.push('-lsqlite3'); }
+        if (/\b(curl\/curl)\.h\b/i.test(code)) { cApt.push('libcurl4-openssl-dev'); cLinks.push('-lcurl'); }
+        if (/\b(openssl\/ssl)\.h\b/i.test(code)) { cApt.push('libssl-dev'); cLinks.push('-lssl -lcrypto'); }
+        if (/\b(math)\.h\b/i.test(code)) { cLinks.push('-lm'); }
+        if (/\b(pthread)\.h\b/i.test(code)) { cLinks.push('-lpthread'); }
+      } else {
+        const commonPy = ['numpy', 'pandas', 'scipy', 'requests', 'flask', 'matplotlib', 'scikit-learn'];
+        for (const dep of commonPy) {
+          if (new RegExp(`\\b(?:import|from)\\s+${dep}\\b`).test(code)) pyDeps.push(dep);
+        }
+      }
+
+      if (isCpp) {
+        const compiler = filename.endsWith('.c') ? 'gcc' : 'g++';
+        if (cApt.length > 0) {
+          log(`[pi] installing dependencies (${cApt.join(', ')})...`);
+          r = await execSSH(conn, `${S}apt-get update -qq && ${S}apt-get install -y -qq ${cApt.join(' ')}`, log, (ssh.password || '') + '\n');
+          if (!r.ok) { conn.end(); return resolve(r); }
+        }
+        const flags = '-O3 -march=native -ffast-math -funroll-loops -fopenmp';
+        const link = cLinks.length > 0 ? ` ${cLinks.join(' ')}` : '';
+        const compCmd = `${compiler} ${flags} -o ${binPath} ${remotePath}${link}`;
+        log(`[pi] compiling: ${compCmd}`);
+        r = await execSSH(conn, compCmd, log);
+        if (!r.ok) {
+          log(`[pi] compilation failed (exit ${r.code}).`);
+          conn.end();
+          return resolve(r);
+        }
+      } else {
+        if (pyDeps.length > 0) {
+          log(`[pi] installing python packages (${pyDeps.join(', ')})...`);
+          r = await execSSH(conn, `${S}pip3 install -q ${pyDeps.join(' ')}`, log, (ssh.password || '') + '\n');
+        }
+      }
+
       r = await putFile(conn, unit, `/tmp/${serviceName}.service`, log);
       if (!r.ok) { conn.end(); return resolve(r); }
 
-      // `sudo -S -p ''` reads the password from stdin (which we feed below), so
-      // installs work even when the Pi's sudo requires a password and there is no
-      // TTY. With passwordless sudo the piped password is simply ignored.
-      const S = "sudo -S -p '' ";
+      // `sudo -S -p ''` reads the password from stdin (fed below), so installs work
+      // even when the Pi's sudo needs a password and there is no TTY.
       const cmd =
         `${S}mv /tmp/${serviceName}.service /etc/systemd/system/${serviceName}.service && ` +
         `${S}systemctl daemon-reload && ` +
@@ -108,7 +161,9 @@ function flash(job, log) {
     });
 
     // Auth: prefer an explicit password; otherwise fall back to a default SSH key.
-    const connectCfg = { host, port: ssh.port || 22, username: user, readyTimeout: 15000 };
+    // tryKeyboard + the keyboard-interactive handler cover Pi sshd configs that
+    // only offer keyboard-interactive rather than the plain `password` method.
+    const connectCfg = { host, port: ssh.port || 22, username: user, readyTimeout: 15000, tryKeyboard: true };
     if (ssh.password) {
       connectCfg.password = ssh.password;
     } else {
@@ -116,6 +171,7 @@ function flash(job, log) {
       if (key) connectCfg.privateKey = key;
       else return resolve({ ok: false, error: `No SSH password set and no key found in ~/.ssh for ${user}@${host}. Add a password in the device panel or set up an SSH key.` });
     }
+    conn.on('keyboard-interactive', (_n, _i, _l, prompts, finish) => finish(prompts.map(() => ssh.password || '')));
     conn.connect(connectCfg);
   });
 }

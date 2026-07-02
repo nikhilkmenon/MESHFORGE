@@ -169,11 +169,13 @@ except Exception as e:
     print(f"Warning: Could not load DATASET files: {e}")
 
 
-def build_system_prompt(device_ids) -> str:
+def build_system_prompt(device_ids, include_fewshot=True) -> str:
     """Assemble a compact prompt: specs + conflicts only for the given devices.
 
     Drops SECTION 2 (capability dictionary) and any device/conflict block not in
-    play, keeping the request comfortably under the 6k TPM ceiling.
+    play, keeping the request comfortably under the 6k TPM ceiling. The few-shot
+    examples can be dropped (include_fewshot=False) to reclaim tokens when a large
+    workflow would otherwise blow the limit.
     """
     if not DEVICE_BLOCKS:
         return FULL_SYSTEM  # parsing failed — send everything
@@ -193,8 +195,16 @@ def build_system_prompt(device_ids) -> str:
         parts += [CONFLICT_INTRO, conflicts, "\n"]
     if ROUTING_RULES:
         parts += [ROUTING_RULES, "\n"]
-    parts.append(FEW_SHOT_TEXT)
+    if include_fewshot:
+        parts.append(FEW_SHOT_TEXT)
     return "".join(parts)
+
+
+# Groq's free tier caps this model at 6,000 tokens/minute. Keep the whole request
+# safely under that; ~4 chars/token is a rough estimate, so we leave generous margin.
+TPM_SAFE_TOKENS = 5000
+def _est_tokens(s: str) -> int:
+    return len(s) // 4
 
 
 def device_specs_block(device_ids) -> str:
@@ -218,6 +228,75 @@ _INJECTION_RE = re.compile(
     r'you\s+are\s+now\s+(a\s+)?(DAN|jailbreak)|<\|im_start\|>|\[INST\]|SYSTEM\s*PROMPT\s*OVERRIDE',
     re.IGNORECASE,
 )
+
+
+def balance_assignments(assignments, devices, corrections):
+    """Deterministically even out the per-device workload AFTER the LLM responds.
+
+    The model tends to concentrate tasks on the single "best" device. This pass
+    redistributes functions across every device that is genuinely ELIGIBLE for
+    them — a device is eligible when it has all of the function's required
+    capability tags and is not in that function's blocked_devices. It never moves
+    a task to an incapable/blocked device, and never moves an assignment the user
+    has already confirmed (locked) during a correction iteration.
+    """
+    # Deduplicate — the model sometimes lists the same function under more than one
+    # device when asked to "spread the load"; keep only the first assignment per function.
+    seen, deduped = set(), []
+    for a in assignments:
+        fn = a.get("function")
+        if fn and fn in seen:
+            continue
+        if fn:
+            seen.add(fn)
+        deduped.append(a)
+    assignments = deduped
+
+    dev_ids = list(devices.keys())
+    if len(dev_ids) < 2 or not assignments:
+        return assignments
+    dev_caps = {k: {c for c, on in (d.get("caps") or {}).items() if on} for k, d in devices.items()}
+
+    confirmed = {}
+    for c in (corrections or {}).get("confirmed", []) or []:
+        if c.get("function") and c.get("device"):
+            confirmed[c["function"]] = c["device"]
+
+    def eligible(a):
+        needs = set(a.get("needs") or [])
+        blocked = set((a.get("blocked_devices") or {}).keys())
+        elig = [d for d in dev_ids
+                if d not in blocked and (not needs or needs.issubset(dev_caps.get(d, set())))]
+        if not elig:  # capability data missing → fall back to whatever the LLM picked
+            cur = a.get("device")
+            elig = [cur] if cur in dev_ids else list(dev_ids)
+        return elig
+
+    load = {d: 0 for d in dev_ids}
+    pending = []
+    for a in assignments:
+        fn = a.get("function")
+        if not fn:
+            continue
+        if fn in confirmed and confirmed[fn] in load:      # locked → pin, never move
+            a["device"] = confirmed[fn]
+            load[confirmed[fn]] += 1
+        elif a.get("device") == "UNASSIGNED":               # genuinely unassignable → leave alone
+            continue
+        else:
+            pending.append(a)
+
+    # Place the most-constrained functions first, each on the least-loaded eligible device.
+    pending.sort(key=lambda a: len(eligible(a)))
+    for a in pending:
+        elig = eligible(a)
+        cur = a.get("device")
+        best = min(elig, key=lambda d: (load[d], 0 if d == cur else 1, dev_ids.index(d)))
+        if best != cur:
+            a["reasoning"] = (a.get("reasoning") or "") + f" (balanced onto {best} to keep workload even across devices)"
+            a["device"] = best
+        load[best] += 1
+    return assignments
 
 
 def build_correction_block(corr: Dict[str, Any]) -> str:
@@ -278,68 +357,78 @@ def route_tasks(req: RouteRequest):
 
     correction_block = build_correction_block(req.corrections or {})
 
-    user_prompt = f"""{correction_block}Analyse this workflow and route each task to the best available device.
+    prompt_prefix = f"""{correction_block}Analyse this workflow and route each task to the best available device, while BALANCING the workload evenly across devices (see RULE 11). Do not concentrate every function on one device when other eligible devices could share the load; among devices that are all capable of a task, prefer the one holding the fewest functions so far. Balance never overrides a hard capability, conflict, or Rule 1–10 requirement.
 
 AVAILABLE DEVICES:
 {chr(10).join(devices_info)}
 
 WORKFLOW YAML:
-{req.workflow}
+"""
+    prompt_suffix = """
 
 Respond in JSON with this structure:
-{{
+{
   "assignments": [
-    {{
-      "function": "string",
-      "device": "string",
-      "task_type": "string",
-      "needs": ["capability_tag"],
-      "conflicts_checked": ["conflict_id"],
-      "warnings": ["string"],
-      "blocked_devices": {{"device_id": "reason"}},
-      "reasoning": "string"
-    }}
+    { "function": "string", "device": "string", "task_type": "string",
+      "needs": ["capability_tag"], "conflicts_checked": ["conflict_id"],
+      "warnings": ["string"], "blocked_devices": {"device_id": "reason"},
+      "reasoning": "string" }
   ],
   "conflicts": [
-    {{
-      "id": "conflict_id (e.g. C001) or short slug",
-      "severity": "critical | warning",
-      "function": "affected function name",
-      "device": "affected device id",
-      "description": "what the hardware conflict is, in plain language",
-      "suggested_fix": "concrete recommended resolution",
-      "fix_type": "reassign | note | pin_change",
-      "suggested_device": "device id to move the function to (only when fix_type is reassign)"
-    }}
+    { "id": "conflict_id or short slug", "severity": "critical | warning",
+      "function": "affected function", "device": "affected device id",
+      "description": "plain-language hardware conflict", "suggested_fix": "recommended resolution",
+      "fix_type": "reassign | note | pin_change", "suggested_device": "device id (only when fix_type is reassign)" }
   ],
   "pipeline_order": ["function_name"],
-  "data_flow": [{{"from": "fn", "to": "fn", "data_type": "string", "transport": "string"}}],
+  "data_flow": [{"from": "fn", "to": "fn", "data_type": "string", "transport": "string"}],
   "context_notes_applied": ["string"]
-}}
+}
 
-Populate "conflicts" from the HARDWARE CONFLICT RULES and any blocked devices: every time a
-function lands on (or is blocked from) a device because of a hardware limitation, emit one
-conflict entry with an actionable suggested_fix. Use fix_type "reassign" and set
-suggested_device when the fix is to move the function to a more capable device on the canvas.
-If there are no conflicts, return an empty "conflicts" array.
+Emit one "conflicts" entry whenever a function lands on (or is blocked from) a device because of a
+hardware limitation, with an actionable suggested_fix (use fix_type "reassign" + suggested_device to
+move it to a more capable canvas device). If there are no conflicts, return an empty array.
 """
 
-    try:
-        response = client.chat.completions.create(
-            messages=[
-                {"role": "system", "content": build_system_prompt(device_ids)},
-                {"role": "user", "content": user_prompt},
-            ],
-            model=routing_model,
-            temperature=0,
-            response_format={"type": "json_object"},
-        )
+    def build_messages(include_fewshot, budget_tokens):
+        """Assemble system+user messages, trimming the workflow so the whole request
+        stays under the given token budget (Groq free tier caps this model at 6k TPM)."""
+        system_prompt = build_system_prompt(device_ids, include_fewshot=include_fewshot)
+        overhead = _est_tokens(system_prompt) + _est_tokens(prompt_prefix) + _est_tokens(prompt_suffix)
+        wf_budget = max(300, budget_tokens - overhead)
+        wf = req.workflow or ""
+        if _est_tokens(wf) > wf_budget:
+            wf = wf[:wf_budget * 4] + "\n\n# ...[workflow trimmed to fit the model's token limit — routing still uses every function above]..."
+        return system_prompt, prompt_prefix + wf + prompt_suffix
 
-        result_content = response.choices[0].message.content
-        return json.loads(result_content)
-    except Exception as e:
-        print("Error calling LLM API:", e)
-        raise HTTPException(status_code=500, detail=str(e))
+    # Progressively smaller prompts: normal → drop few-shot → aggressively trim the
+    # workflow. We retry the next plan only when the model rejects the size (413/TPM).
+    plans = [(True, 4800), (False, 4200), (False, 3200)]
+    for i, (include_fewshot, budget) in enumerate(plans):
+        system_prompt, user_prompt = build_messages(include_fewshot, budget)
+        try:
+            response = client.chat.completions.create(
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+                model=routing_model,
+                temperature=0,
+                response_format={"type": "json_object"},
+            )
+            result = json.loads(response.choices[0].message.content)
+            # Guarantee an even workload across eligible devices.
+            result["assignments"] = balance_assignments(
+                result.get("assignments", []), req.devices, req.corrections)
+            return result
+        except Exception as e:
+            msg = str(e).lower()
+            too_large = any(k in msg for k in ("413", "rate_limit", "too large", "tokens per minute", "reduce your message"))
+            if too_large and i < len(plans) - 1:
+                print(f"Routing prompt too large ({e}); retrying with a smaller prompt (plan {i + 2}).")
+                continue
+            print("Error calling LLM API:", e)
+            raise HTTPException(status_code=500, detail=str(e))
 
 
 # ----------------------------------------------------------------------------
@@ -352,8 +441,7 @@ for every device — one file per device — that respects the device's actual p
 TARGET PER DEVICE FAMILY (pick by device id):
 - esp32, esp32_s3, esp32_c3, esp8266  -> Arduino sketch in C/C++ (language "cpp", filename "<id>.ino", target "arduino")
 - arduino_uno/nano/mega/nano_every/due -> Arduino sketch in C++ (language "cpp", filename "<id>.ino", target "arduino")
-- rpi_3b, rpi_4b, rpi_5, linux_pc_x86, linux_pc_arm -> Python program + a systemd unit appended in a
-  comment block (language "python", filename "<id>.py", target "linux")
+- rpi_3b, rpi_4b, rpi_5, linux_pc_x86, linux_pc_arm -> Python program (language "python", filename "<id>.py", target "linux") OR C/C++ program (language "cpp", filename "<id>.c" or "<id>.cpp", target "linux"). Choose C/C++ if the original code is in C/C++.
 - rpi_pico, rpi_pico_w -> MicroPython (language "python", filename "<id>_main.py", target "micropython")
 
 RULES:
